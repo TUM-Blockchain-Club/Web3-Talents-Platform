@@ -133,6 +133,11 @@ class block_web3talents extends block_base {
 
         if ($coursecontext && has_capability('local/web3talents:viewstudentrooms', $coursecontext)) {
             $links[] = [
+                'url' => new moodle_url('/local/web3talents/my_team.php'),
+                'label' => 'My team',
+                'primary' => true,
+            ];
+            $links[] = [
                 'url' => new moodle_url('/local/web3talents/choose_topic.php'),
                 'label' => get_string('block_choose_topic', 'block_web3talents'),
                 'primary' => true,
