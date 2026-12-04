@@ -7,7 +7,7 @@ use stdClass;
 
 /** Send an invitation without replacing the user's current password. */
 final class invitation_mailer {
-    public static function send(stdClass $user): bool {
+    public static function send(stdClass $user, ?stdClass $course = null): bool {
         global $CFG, $DB;
 
         // Fail closed even if called outside the approval/resend controller.
@@ -30,7 +30,9 @@ final class invitation_mailer {
             $reset = core_login_generate_password_reset($user);
             $url = new \moodle_url('/login/forgot_password.php', ['token' => $reset->token]);
             $fallback = new \moodle_url('/login/forgot_password.php');
-            $message = invitation_template::render($user, $url->out(false), $fallback->out(false), (int)$CFG->pwresettime);
+            $message = $course
+                ? invitation_template::render_for_course($user, $course, $url->out(false), $fallback->out(false), (int)$CFG->pwresettime)
+                : invitation_template::render($user, $url->out(false), $fallback->out(false), (int)$CFG->pwresettime);
             $sent = (bool)email_to_user($user, 'Web3 Talents', $message['subject'], $message['text'],
                 $message['html'], '', '', false, $CFG->noreplyaddress, 'Web3 Talents');
         } finally {

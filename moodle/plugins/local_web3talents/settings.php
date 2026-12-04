@@ -66,6 +66,12 @@ $ADMIN->add('local_web3talents_cat', new admin_category(
     get_string('nav_setup', 'local_web3talents')
 ));
 $ADMIN->add('local_web3talents_cat_setup', $page(
+    'local_web3talents_add_participant',
+    'direct_add_participant',
+    'add_participant.php',
+    'local/web3talents:manage'
+));
+$ADMIN->add('local_web3talents_cat_setup', $page(
     'local_web3talents_applicants',
     'applicants',
     'applicants.php',

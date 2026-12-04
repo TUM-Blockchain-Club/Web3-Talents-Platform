@@ -7,6 +7,37 @@ use stdClass;
 
 /** Participant invitation copy shared by initial invitations and resends. */
 final class invitation_template {
+    /** Course-neutral invitation for direct enrolment; no dates or links from another cohort. */
+    public static function render_for_course(stdClass $user, stdClass $course, string $url, string $fallback, int $validfor): array {
+        if ($validfor <= 0 || empty($course->id)) {
+            throw new \InvalidArgumentException('A course and positive link lifetime are required.');
+        }
+        $firstname = s($user->firstname);
+        $coursename = s($course->fullname);
+        $courseurl = s((new \moodle_url('/course/view.php', ['id' => $course->id]))->out(false));
+        $setupurl = s($url);
+        $fallbackurl = s($fallback);
+        $expiry = $validfor % DAYSECS === 0 ? ($validfor / DAYSECS) . ' days' : ceil($validfor / HOURSECS) . ' hours';
+        $body = <<<HTML
+        <p>Hi {$firstname},</p>
+        <p>Welcome to <strong>{$coursename}</strong> at Web3 Talents! Your account has been enrolled in this course.</p>
+        <h2>Set up your Moodle account</h2>
+        <p><a href="{$setupurl}">Choose your password</a></p>
+        <p>This personal setup link is valid for <strong>{$expiry}</strong>. If it expires, <a href="{$fallbackurl}">request a fresh link</a> using the email address that received this invitation.</p>
+        <p>If you already use Moodle, you can keep your existing password and sign in as usual.</p>
+        <h2>Open your course</h2>
+        <p><a href="{$courseurl}">Open {$coursename}</a> for your cohort's schedule, materials and joining instructions.</p>
+        <p>Please use the same email address and full name in Moodle and your live sessions so we can identify you correctly.</p>
+        <p>If you need help, reply to this email.</p>
+        <p>See you soon,<br><strong>The Web3 Talents Team</strong></p>
+        HTML;
+        $html = '<!doctype html><html><body style="margin:0;background:#fff;color:#242138;font-family:Arial,Helvetica,sans-serif;">'
+            . '<div style="max-width:600px;margin:32px auto;padding:0 24px;line-height:1.65;font-size:16px;">'
+            . '<p style="font-size:22px;"><strong>Web3 Talents</strong></p>' . $body . '</div></body></html>';
+        return ['subject' => 'Web3 Talents: your account for ' . clean_param($course->fullname, PARAM_NOTAGS),
+            'html' => $html, 'text' => html_to_text($body, 79, true)];
+    }
+
     /**
      * Render HTML and plain text without creating accounts, tokens or sending mail.
      * This copy is for the December 2026 Blockchain Fundamentals 1 cohort.
