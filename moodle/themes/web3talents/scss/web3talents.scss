@@ -82,6 +82,19 @@ html body.pagelayout-login #page .login-layout-left-content h2 {
     color: inherit;
 }
 
+// Paint the entire scrolling canvas, not just the viewport-height body. Boost's
+// flex wrapper is height: 100%; long activity pages can overflow that wrapper.
+// Keep the underlying canvas purple without changing scroll or drawer geometry.
+html {
+    background-color: $w3t-bg;
+}
+
+html body:not(.pagelayout-login),
+html body:not(.pagelayout-login) #page-wrapper,
+html body:not(.pagelayout-login) #page.drawers {
+    background-color: $w3t-bg;
+}
+
 // Course canvas: remove the disconnected white header/frame. The sections are
 // the panels, with one consistent surface, border and radius per topic.
 html body.pagelayout-course #page.drawers .main-inner,
