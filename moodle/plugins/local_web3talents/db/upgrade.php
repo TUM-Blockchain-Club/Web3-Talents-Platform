@@ -438,5 +438,13 @@ function xmldb_local_web3talents_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026112500, 'local', 'web3talents');
     }
 
+    if ($oldversion < 2026113000) {
+        // Preserve all existing values; widening the column does not re-score students.
+        $table = new xmldb_table('local_w3t_room_grade');
+        $field = new xmldb_field('grade', XMLDB_TYPE_NUMBER, '3,1', null, XMLDB_NOTNULL);
+        $dbman->change_field_type($table, $field);
+        upgrade_plugin_savepoint(true, 2026113000, 'local', 'web3talents');
+    }
+
     return true;
 }

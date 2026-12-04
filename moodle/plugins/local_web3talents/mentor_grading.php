@@ -24,7 +24,8 @@ $course = participation_service::get_configured_course();
 require_login($course);
 
 $coursecontext = context_course::instance($course->id);
-$canassign = has_capability('local/web3talents:assignroommentors', $coursecontext);
+$canassign = has_capability('local/web3talents:manage', $coursecontext)
+    && has_capability('local/web3talents:assignroommentors', $coursecontext);
 $cangrade = has_capability('local/web3talents:gradeassignedroom', $coursecontext);
 if (!$canassign && !$cangrade) {
     require_capability('local/web3talents:gradeassignedroom', $coursecontext);
@@ -54,6 +55,11 @@ function web3t_grading_resolve_id(array $sessions, int $requested, int $default)
 }
 
 [$sessionid, $unknownsession] = web3t_grading_resolve_id($sessions, optional_param('sessionid', 0, PARAM_INT), $defaultsessionid);
+if (!$canassign) {
+    \local_web3talents\local\mentor_room_access::require_mentor((int)$course->id, (int)$USER->id,
+        'local/web3talents:gradeassignedroom');
+    $defaultresultid = $sessionid ? \local_web3talents\local\mentor_room_access::session_result_id($sessionid) : 0;
+}
 
 $resultid = optional_param('resultid', 0, PARAM_INT);
 $unknownresult = false;
@@ -62,6 +68,11 @@ if ($resultid && !$DB->record_exists('local_w3t_room_result', ['id' => $resultid
     $unknownresult = true;
 } else if (!$resultid) {
     $resultid = $defaultresultid;
+}
+// Mentors cannot select an obsolete allocation or another session's result by URL.
+if (!$canassign && $resultid !== $defaultresultid) {
+    $resultid = $defaultresultid;
+    $unknownresult = true;
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -77,6 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($action === 'autoassign') {
+            require_capability('local/web3talents:manage', $coursecontext);
             require_capability('local/web3talents:assignroommentors', $coursecontext);
             $counts = mentor_grading_service::auto_assign_available_mentors($sessionid, $resultid, (int)$USER->id);
             redirect(
@@ -88,6 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if ($action === 'assignmentor') {
+            require_capability('local/web3talents:manage', $coursecontext);
             require_capability('local/web3talents:assignroommentors', $coursecontext);
             $roomid = required_param('roomid', PARAM_INT);
             $mentorid = required_param('mentorid', PARAM_INT);
@@ -104,12 +117,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new moodle_exception('error_not_assigned_room', 'local_web3talents');
             }
 
-            $grades = required_param_array('grade', PARAM_INT);
+            $grades = required_param_array('grade', PARAM_RAW_TRIMMED);
             $notes = optional_param_array('notes', [], PARAM_TEXT);
             $rows = [];
             foreach ($grades as $userid => $grade) {
                 $rows[(int)$userid] = [
-                    'grade' => ((int)$grade) >= 0 ? (int)$grade : null,
+                    'grade' => $grade === '-1' ? null : mentor_grading_service::normalise_grade($grade),
                     'notes' => $notes[$userid] ?? '',
                 ];
             }
@@ -129,6 +142,7 @@ $PAGE->set_heading(get_string('mentor_grading', 'local_web3talents'));
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('mentor_grading', 'local_web3talents'));
 echo html_writer::tag('p', get_string('mentor_grading_intro', 'local_web3talents'), ['class' => 'lead']);
+echo html_writer::div(get_string('mentor_grading_rubric', 'local_web3talents'), 'card card-body mb-4');
 
 echo local_web3talents_action_bar([
     [
@@ -238,8 +252,9 @@ if (!$visiblerooms) {
 }
 
 $gradeoptions = [-1 => get_string('not_graded', 'local_web3talents')];
-for ($grade = mentor_grading_service::MIN_GRADE; $grade <= mentor_grading_service::MAX_GRADE; $grade++) {
-    $gradeoptions[$grade] = (string)$grade;
+for ($halfpoints = mentor_grading_service::MIN_GRADE * 2; $halfpoints <= mentor_grading_service::MAX_GRADE * 2; $halfpoints++) {
+    $value = number_format($halfpoints / 2, 1, '.', '');
+    $gradeoptions[$value] = rtrim(rtrim($value, '0'), '.');
 }
 
 foreach ($visiblerooms as $roomstate) {
@@ -284,7 +299,7 @@ foreach ($visiblerooms as $roomstate) {
             s($row['user']->email),
             format_string($row['topic']),
             format_string($row['group']),
-            html_writer::select($gradeoptions, "grade[{$userid}]", $grade->grade ?? -1, false, ['class' => 'form-select']),
+            html_writer::select($gradeoptions, "grade[{$userid}]", $grade ? number_format((float)$grade->grade, 1, '.', '') : -1, false, ['class' => 'form-select', 'aria-label' => get_string('presentation_grade', 'local_web3talents') . ': ' . fullname($row['user'])]),
             html_writer::empty_tag('input', ['name' => "notes[{$userid}]", 'type' => 'text', 'class' => 'form-control', 'value' => $grade->notes ?? '']),
         ];
     }

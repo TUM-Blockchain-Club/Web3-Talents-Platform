@@ -11,7 +11,7 @@ use local_web3talents\local\zoom_attendance_math;
 $course = participation_service::get_configured_course();
 require_login($course);
 $context = context_course::instance($course->id);
-require_capability('local/web3talents:manageparticipation', $context);
+require_capability('local/web3talents:manage', $context);
 $sessionid = required_param('sessionid', PARAM_INT);
 $session = $DB->get_record('local_w3t_session', ['id' => $sessionid, 'courseid' => $course->id], '*', MUST_EXIST);
 $url = new moodle_url('/local/web3talents/zoom_attendance.php', ['sessionid' => $sessionid]);
@@ -43,7 +43,7 @@ echo $OUTPUT->header();
 echo $OUTPUT->heading('Zoom attendance: ' . format_string($session->name));
 echo html_writer::link(new moodle_url('/local/web3talents/participation.php', ['sessionid' => $sessionid]), 'Back to attendance');
 echo html_writer::tag('p', 'Verified email matches are recorded as present when Zoom reports time in the meeting. '
-    . 'Duration is shown for review, not used to calculate participation scores. No one is automatically marked absent. '
+    . 'Duration is shown for review, not used to calculate presentation grades. No one is automatically marked absent. '
     . 'Manual attendance records always take precedence. A reviewer match applies only to this meeting occurrence.');
 $config = zoom_attendance_config::read();
 $state = empty($config['enabled']) ? 'disabled' : (get_config('local_web3talents', 'zoom_attendance_state') ?: 'waiting');

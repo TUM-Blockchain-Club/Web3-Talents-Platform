@@ -77,6 +77,8 @@ class participation_service {
     public static function upsert_session(int $courseid, string $name, int $sessiondate, string $notes, int $actorid): stdClass {
         global $DB;
 
+        mentor_room_access::require_admin($courseid, $actorid);
+
         $name = trim($name);
         if ($name === '') {
             throw new moodle_exception('error_session_name_required', 'local_web3talents');
@@ -149,6 +151,7 @@ class participation_service {
         global $DB;
 
         $session = $DB->get_record('local_w3t_session', ['id' => $sessionid], '*', MUST_EXIST);
+        mentor_room_access::require_admin((int)$session->courseid, $actorid);
         $name = trim($name);
         if ($name === '') {
             throw new moodle_exception('error_session_name_required', 'local_web3talents');
@@ -196,12 +199,12 @@ class participation_service {
     }
 
     /**
-     * Save attendance and participation for a student.
+     * Save attendance for an authorised student. The legacy score is read-only.
      *
      * @param int $sessionid Session id.
      * @param int $userid Student user id.
      * @param string $status Attendance status.
-     * @param int $participation Participation score, 0-5.
+     * @param int $participation Deprecated compatibility argument; ignored.
      * @param string $notes Notes.
      * @param int $actorid Marker user id.
      * @return stdClass
@@ -209,10 +212,13 @@ class participation_service {
     public static function save_attendance(int $sessionid, int $userid, string $status, int $participation, string $notes, int $actorid): stdClass {
         global $DB;
 
+        if (!isset(mentor_room_access::attendance_students($sessionid, $actorid)[$userid])) {
+            throw new moodle_exception('error_not_assigned_room', 'local_web3talents');
+        }
+
         if (!array_key_exists($status, self::attendance_statuses())) {
             throw new moodle_exception('error_invalid_attendance_status', 'local_web3talents');
         }
-        $participation = max(0, min(5, $participation));
         $now = time();
         $record = $DB->get_record('local_w3t_attendance', ['sessionid' => $sessionid, 'userid' => $userid]);
         $values = (object)[
@@ -220,7 +226,8 @@ class participation_service {
             'userid' => $userid,
             'status' => $status,
             'source' => 'manual',
-            'participation' => $participation,
+            // Legacy column retained for history only; this workflow no longer scores it.
+            'participation' => $record ? (int)$record->participation : 0,
             'notes' => trim($notes),
             'markedby' => $actorid,
             'timemodified' => $now,
@@ -242,20 +249,20 @@ class participation_service {
      * Save attendance for a whole session in one transaction.
      *
      * @param int $sessionid Session id.
-     * @param array $rows Rows keyed by user id: ['status' => string, 'participation' => int, 'notes' => string].
+     * @param array $rows Rows keyed by user id: ['status' => string, 'notes' => string].
      * @param int $actorid Marker user id.
      */
     public static function save_attendance_bulk(int $sessionid, array $rows, int $actorid): void {
         global $DB;
 
         $statuses = self::attendance_statuses();
-        foreach ($rows as $row) {
+        $allowed = mentor_room_access::attendance_students($sessionid, $actorid);
+        foreach ($rows as $userid => $row) {
+            if (!isset($allowed[$userid])) {
+                throw new moodle_exception('error_not_assigned_room', 'local_web3talents');
+            }
             if (!array_key_exists($row['status'] ?? '', $statuses)) {
                 throw new moodle_exception('error_invalid_attendance_status', 'local_web3talents');
-            }
-            $participation = (int)($row['participation'] ?? 0);
-            if ($participation < 0 || $participation > 5) {
-                throw new moodle_exception('error_invalid_participation_score', 'local_web3talents');
             }
         }
 

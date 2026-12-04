@@ -112,7 +112,7 @@ class zoom_attendance_service {
     public static function review(int $sessionid, int $rowid, int $userid, int $actorid): void {
         global $DB;
         $session = participation_service::get_session($sessionid);
-        require_capability('local/web3talents:manageparticipation', \context_course::instance($session->courseid));
+        mentor_room_access::require_admin((int)$session->courseid, $actorid);
         $course = get_course($session->courseid);
         $students = participation_service::get_students($course);
         if ($userid > 0 && !isset($students[$userid])) {
