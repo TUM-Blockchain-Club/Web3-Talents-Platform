@@ -52,7 +52,8 @@ if (!in_array('--candidate', $argv, true)) {
     foreach (['Participant account setup', 'Accounts activated', 'Pending account setup', 'Counts checked'] as $label) {
         if (!str_contains($html, $label)) { throw new RuntimeException('Rendered dashboard label missing.'); }
     }
-    if (count($data['setupcards']) !== 2 || $data['setuptotal'] !== $overview['total']) {
+    $allstudents = \local_web3talents\local\participant_setup_service::overview();
+    if (count($data['setupcards']) !== 2 || $data['setuptotal'] !== $allstudents['total']) {
         throw new RuntimeException('Dashboard counts differ.');
     }
 }

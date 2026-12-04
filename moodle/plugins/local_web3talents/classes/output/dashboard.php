@@ -61,6 +61,7 @@ class dashboard implements renderable, templatable {
         unset($link);
 
         $setuplinks = [
+            $this->link('/local/web3talents/add_participant.php', 'direct_add_participant', 'direct_intro'),
             $this->link('/local/web3talents/applicants.php', 'applicants', 'dashboard_applicants_help'),
         ];
         $advancedlinks = [
@@ -80,18 +81,21 @@ class dashboard implements renderable, templatable {
                 'dashboard_category_help', ['categoryid' => $course->category]);
         }
 
-        $setup = $course ? \local_web3talents\local\applicant_service::account_setup_overview() : null;
+        $setup = $course ? \local_web3talents\local\participant_setup_service::overview() : null;
         $setupcards = [];
         if ($setup) {
-            foreach (['activated' => 'setupactivated', 'pending' => 'setuppending'] as $key => $filter) {
-                $setupcards[] = $this->link('/local/web3talents/applicants.php', 'setup_' . $key,
-                    '', ['status' => $filter]) + ['count' => $setup[$key]];
+            foreach (['activated', 'pending'] as $key) {
+                $setupcards[] = $this->link('/local/web3talents/participant_setup.php', 'setup_' . $key,
+                    '', ['status' => $key]) + ['count' => $setup[$key]];
             }
         }
 
         return [
             'enabled' => $enabled,
             'setupcards' => $setupcards,
+            'addparticipanturl' => (new \moodle_url('/local/web3talents/add_participant.php'))->out(false),
+            'manageparticipantsurl' => (new \moodle_url('/local/web3talents/participant_setup.php'))->out(false),
+            'progressurl' => (new \moodle_url('/local/web3talents/participant_progress.php'))->out(false),
             'setuptotal' => $setup['total'] ?? 0,
             'setuplastactivation' => !empty($setup['lastactivation'])
                 ? userdate($setup['lastactivation'], get_string('strftimedatetimeshort', 'langconfig'))

@@ -1,0 +1,37 @@
+<?php
+/** Read-only tests: synthetic values, permission checks and admin HTML rendering. */
+define('CLI_SCRIPT', true);
+require('/var/www/html/config.php');
+$CFG->noemailever = true;
+use local_web3talents\local\participant_progress_service as progress;
+function progresscheck(bool $ok, string $label): void {
+    if (!$ok) { throw new RuntimeException('FAIL: ' . $label); }
+    echo 'PASS: ' . $label . PHP_EOL;
+}
+$rows = progress::summarise([1 => (object)['id' => 1], 2 => (object)['id' => 2]],
+    [10 => (object)['id' => 10], 11 => (object)['id' => 11]],
+    [(object)['userid' => 1, 'sessionid' => 10, 'status' => 'late']],
+    [(object)['userid' => 1, 'sessionid' => 10, 'grade' => 0], (object)['userid' => 1, 'sessionid' => 11, 'grade' => 5.5],
+     (object)['userid' => 2, 'sessionid' => 11, 'grade' => null], (object)['userid' => 1, 'sessionid' => 99, 'grade' => 6],
+     (object)['userid' => 99, 'sessionid' => 10, 'grade' => 6]]);
+progresscheck($rows[1]['average'] === 2.75 && count($rows[1]['grades']) === 2, 'Zero and half-point scores included; foreign sessions ignored');
+progresscheck($rows[2]['average'] === null && !$rows[2]['grades'] && !$rows[2]['attendance'], 'Ungraded and unrecorded stay empty');
+progresscheck(count($rows) === 2 && $rows[1]['attendance'][10] === 'late', 'Only roster members included; attendance preserved');
+$course = \local_web3talents\local\participation_service::get_configured_course();
+$admin = get_admin(); \core\session\manager::set_user($admin);
+$data = progress::load($course);
+progresscheck(count($data['sessions']) === 20, 'All 20 course sessions available');
+$denied = 0;
+foreach (array_merge(\local_web3talents\local\participation_service::get_students($course),
+        \local_web3talents\local\participation_service::get_mentors($course)) as $user) {
+    if (has_capability('local/web3talents:manage', context_course::instance($course->id), $user->id)) { continue; }
+    \core\session\manager::set_user($user);
+    try { progress::load($course); throw new RuntimeException('Non-admin accessed report'); }
+    catch (required_capability_exception $e) { $denied++; }
+}
+progresscheck($denied > 0, 'Non-admin student and mentor roster access denied (' . $denied . ')');
+\core\session\manager::set_user($admin);
+$_GET = []; $_SERVER['REQUEST_METHOD'] = 'GET';
+ob_start(); require($CFG->dirroot . '/local/web3talents/participant_progress.php'); $html = ob_get_clean();
+progresscheck(str_contains($html, 'Review Zoom records') && str_contains($html, 'Scores recorded') && str_contains($html, 'Not recorded'), 'Report renders review links, grades and explicit missing attendance');
+echo 'Read-only validation complete; no grades, attendance, accounts or emails changed.' . PHP_EOL;

@@ -23,6 +23,9 @@
     {{#coursefound}}
     <section class="mb-4" aria-labelledby="w3t-setup-title">
         <h3 id="w3t-setup-title">{{#str}}setup_title, local_web3talents{{/str}}</h3>
+        <a class="btn btn-primary mb-3" href="{{addparticipanturl}}">{{#str}}direct_add_participant, local_web3talents{{/str}}</a>
+        <a class="btn btn-outline-secondary mb-3" href="{{manageparticipantsurl}}">Manage participants · Remove / restore</a>
+        <a class="btn btn-outline-secondary mb-3" href="{{progressurl}}">Participant grades &amp; attendance · Zoom review</a>
         <p class="text-muted">{{#str}}setup_help, local_web3talents{{/str}}</p>
         <div class="row g-3 mb-3">
             {{#setupcards}}
