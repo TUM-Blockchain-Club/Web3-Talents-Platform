@@ -24,6 +24,8 @@ class team_card {
                 }
             }
             $content .= \html_writer::tag('ul', implode('', $items));
+            $round = \local_web3talents\local\topic_round_service::get_current_round((int)$course->id);
+            if ($round) { $content .= student_mentor::render($course, $round); }
             $content .= \html_writer::tag('p', 'Coordinate with your teammates through the cohort WhatsApp community. Agree on a subtopic together; one member selects it for the whole team when selection opens.', ['class' => 'mb-0']);
         }
         return \html_writer::div($content, 'card card-body mb-4');

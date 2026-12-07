@@ -36,7 +36,8 @@ $action = optional_param('action', '', PARAM_ALPHAEXT);
 
 $sessions = participation_service::get_sessions((int)$course->id);
 $result = room_assignment_service::get_latest_result_for_course((int)$course->id);
-$defaultsessionid = $sessions ? (int)reset($sessions)->id : 0;
+$defaultsessionid = $result ? \local_web3talents\local\room_mentor_service::session_id($result) : 0;
+$defaultsessionid = $defaultsessionid ?: ($sessions ? (int)reset($sessions)->id : 0);
 $defaultresultid = $result ? (int)$result->id : 0;
 
 /**
@@ -197,6 +198,14 @@ if (!$resultid) {
 }
 
 $state = room_assignment_service::get_result_state($resultid);
+if (!empty($state['result']->sessionid) && (int)$state['result']->sessionid !== $sessionid) {
+    echo $OUTPUT->notification(get_string('room_mentor_wrong_session', 'local_web3talents'),
+        \core\output\notification::NOTIFY_WARNING);
+    echo html_writer::link(new moodle_url($url, ['sessionid' => $state['result']->sessionid, 'resultid' => $resultid]),
+        get_string('select_session', 'local_web3talents'), ['class' => 'btn btn-secondary']);
+    echo $OUTPUT->footer();
+    exit;
+}
 $assignments = mentor_grading_service::get_assignments_by_room($sessionid, $resultid);
 $grades = mentor_grading_service::get_grades_by_user($sessionid, $resultid);
 $mentors = participation_service::get_mentors($course);

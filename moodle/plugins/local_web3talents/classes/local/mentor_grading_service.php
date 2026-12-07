@@ -93,6 +93,10 @@ class mentor_grading_service {
         global $DB;
 
         $state = room_assignment_service::get_result_state($resultid);
+        room_mentor_service::validate_session($sessionid, (int)$state['result']->courseid);
+        if (!empty($state['result']->sessionid) && (int)$state['result']->sessionid !== $sessionid) {
+            throw new moodle_exception('room_mentor_wrong_session', 'local_web3talents');
+        }
         $course = $DB->get_record('course', ['id' => $state['result']->courseid], '*', MUST_EXIST);
         $availablementors = self::get_available_mentors($course, $sessionid);
         $assignments = self::get_assignments_by_room($sessionid, $resultid);
@@ -158,6 +162,10 @@ class mentor_grading_service {
         global $DB;
 
         $state = $state ?? room_assignment_service::get_result_state($resultid);
+        room_mentor_service::validate_session($sessionid, (int)$state['result']->courseid);
+        if (!empty($state['result']->sessionid) && (int)$state['result']->sessionid !== $sessionid) {
+            throw new moodle_exception('room_mentor_wrong_session', 'local_web3talents');
+        }
         if (!self::state_has_room($state, $roomid)) {
             throw new moodle_exception('error_room_missing', 'local_web3talents');
         }
@@ -357,7 +365,8 @@ class mentor_grading_service {
 
         return array_values(array_filter($mentors, function(stdClass $mentor) use ($availability): bool {
             $record = $availability[(int)$mentor->id] ?? null;
-            return $record && $record->availability === participation_service::AVAILABILITY_AVAILABLE;
+            return empty($mentor->suspended) && $record
+                && $record->availability === participation_service::AVAILABILITY_AVAILABLE;
         }));
     }
 

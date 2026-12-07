@@ -58,6 +58,10 @@ class mentor_room_access {
         global $DB;
         $session = participation_service::get_session($sessionid);
         $context = \context_course::instance($session->courseid);
+        $result = $DB->get_record('local_w3t_room_result', ['id' => $resultid]);
+        if ($result && !empty($result->sessionid) && (int)$result->sessionid !== $sessionid) {
+            throw new \moodle_exception('room_mentor_wrong_session', 'local_web3talents');
+        }
         if (!$DB->record_exists('local_w3t_room_result', ['id' => $resultid, 'courseid' => $session->courseid])
                 || !$DB->record_exists('local_w3t_room', ['id' => $roomid, 'resultid' => $resultid])) {
             throw new \moodle_exception('error_not_assigned_room', 'local_web3talents');

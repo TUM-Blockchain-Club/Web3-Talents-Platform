@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/web3talents/db" VERSION="2026112500" COMMENT="XMLDB file for local_web3talents"
+<XMLDB PATH="local/web3talents/db" VERSION="2026120700" COMMENT="XMLDB file for local_web3talents"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -229,6 +229,7 @@
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="roundid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="sessionid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="roomcount" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="warnings" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="generatedby" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>

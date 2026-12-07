@@ -27,6 +27,7 @@ class final_topic_assignment {
         $content .= \html_writer::tag('p', get_string('final_topic_assignment_details', 'local_web3talents',
             (object)['team' => s($group->name), 'topic' => s($topic->name), 'room' => s($room->roomname)]));
         $content .= \html_writer::tag('p', get_string('final_topic_assignment_help', 'local_web3talents'));
+        $content .= student_mentor::render($course, $round);
         $content .= \html_writer::link(new \moodle_url('/local/web3talents/my_room.php'),
             get_string('my_room_assignment', 'local_web3talents'), ['class' => 'btn btn-primary']);
         return \html_writer::div($content, 'card card-body mb-4', ['id' => 'w3t-final-topic-assignment']);

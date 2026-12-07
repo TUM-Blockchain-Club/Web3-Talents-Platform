@@ -25,6 +25,20 @@ class room_assignment_panel {
             $html .= \html_writer::div(get_string('room_assignment_checks_ok', 'local_web3talents'), 'alert alert-success');
         }
         $html .= \html_writer::end_div();
+        $contacts = \local_web3talents\local\room_mentor_service::contacts($state['result']);
+        $sessionid = \local_web3talents\local\room_mentor_service::session_id($state['result']);
+        $uncovered = array_filter($state['rooms'], fn($room) => !isset($contacts[(int)$room['room']->id]));
+        if ($uncovered) {
+            $html .= \html_writer::div(get_string('room_mentors_uncovered', 'local_web3talents', count($uncovered)),
+                'alert alert-warning');
+        }
+        if ($sessionid) {
+            $session = \local_web3talents\local\participation_service::get_session($sessionid);
+            $html .= \html_writer::tag('p', s($session->name) . ' · ' . userdate($session->sessiondate));
+        }
+        $html .= \html_writer::link(new \moodle_url('/local/web3talents/mentor_grading.php',
+            ['resultid' => $state['result']->id] + ($sessionid ? ['sessionid' => $sessionid] : [])),
+            get_string('room_mentors_manage', 'local_web3talents'), ['class' => 'btn btn-secondary mb-3']);
         $options = [];
         foreach ($state['rooms'] as $roomstate) {
             $options[(int)$roomstate['room']->id] = $roomstate['room']->roomname;
@@ -32,6 +46,9 @@ class room_assignment_panel {
         foreach ($state['rooms'] as $roomstate) {
             $html .= \html_writer::start_div('generalbox mb-3', ['data-room-id' => $roomstate['room']->id]);
             $html .= \html_writer::tag('h3', s($roomstate['room']->roomname));
+            $mentor = $contacts[(int)$roomstate['room']->id] ?? null;
+            $html .= \html_writer::tag('p', get_string('your_room_mentor', 'local_web3talents') . ': '
+                . ($mentor ? s(fullname($mentor)) : get_string('your_room_mentor_pending', 'local_web3talents')));
             $table = new \html_table();
             $table->head = [get_string('group', 'local_web3talents'), get_string('members', 'local_web3talents'),
                 get_string('topic', 'local_web3talents'), get_string('assignment_reason', 'local_web3talents')];

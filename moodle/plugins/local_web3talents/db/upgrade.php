@@ -446,5 +446,15 @@ function xmldb_local_web3talents_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026113000, 'local', 'web3talents');
     }
 
+    if ($oldversion < 2026120700) {
+        // Zero preserves legacy allocations without guessing their presentation session.
+        $table = new xmldb_table('local_w3t_room_result');
+        $field = new xmldb_field('sessionid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'roundid');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+        upgrade_plugin_savepoint(true, 2026120700, 'local', 'web3talents');
+    }
+
     return true;
 }
