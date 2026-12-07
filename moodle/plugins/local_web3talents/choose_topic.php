@@ -65,6 +65,13 @@ if (!$state['pgroup']) {
     exit;
 }
 
+$finalassignment = \local_web3talents\output\final_topic_assignment::render($course, $round);
+if ($finalassignment !== '') {
+    echo $finalassignment;
+    echo $OUTPUT->footer();
+    exit;
+}
+
 if ($topic) {
     echo $OUTPUT->notification(get_string('current_topic_choice', 'local_web3talents', format_string($topic->name)), \core\output\notification::NOTIFY_INFO);
     if ($state['choice']) {
