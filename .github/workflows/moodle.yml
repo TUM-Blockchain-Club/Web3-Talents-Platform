@@ -1,0 +1,77 @@
+name: Moodle checks and Oracle deploy
+
+on:
+  push:
+    branches: [main, 'codex/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Syntax and regression checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y php8.3-cli php8.3-xml php8.3-mbstring
+      - run: bash moodle/ci/check.sh
+
+  runtime:
+    name: Isolated Moodle permissions and grading
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - run: bash moodle/tooling/fetch-moodle.sh
+      - run: bash moodle/ci/runtime.sh
+
+  deploy:
+    name: Oracle production
+    needs: [checks, runtime]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ORACLE_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: oracle-production
+    concurrency:
+      group: oracle-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Skip superseded commits
+        id: latest
+        run: |
+          latest=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [[ "$latest" == "$GITHUB_SHA" ]]; then echo 'current=true' >> "$GITHUB_OUTPUT"; fi
+      - if: steps.latest.outputs.current == 'true'
+        run: python3 moodle/ci/release.py "$RUNNER_TEMP/moodle-release.tgz"
+      - name: Deploy code through restricted SSH receiver
+        if: steps.latest.outputs.current == 'true'
+        env:
+          DEPLOY_KEY: ${{ secrets.ORACLE_DEPLOY_KEY }}
+          KNOWN_HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
+          DEPLOY_HOST: ${{ vars.ORACLE_HOST }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/oracle-deploy-key"
+          hosts="$RUNNER_TEMP/oracle-known-hosts"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          printf '%s\n' "$KNOWN_HOSTS" > "$hosts"
+          ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$hosts" \
+            -o ConnectTimeout=20 "w3t-deploy@$DEPLOY_HOST" < "$RUNNER_TEMP/moodle-release.tgz"
