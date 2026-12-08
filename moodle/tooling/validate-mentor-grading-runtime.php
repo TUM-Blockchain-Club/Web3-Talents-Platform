@@ -6,6 +6,7 @@ if ($CFG->dbname !== 'reviewtest' || empty($CFG->noemailever) || getenv('W3T_SEC
     throw new RuntimeException('Requires isolated reviewtest with email disabled.');
 }
 use local_web3talents\local\mentor_grading_service as grading;
+use local_web3talents\local\participation_service as attendance;
 function mentor_check(bool $ok,string $label): void {
     if (!$ok) { throw new RuntimeException('FAIL: '.$label); }
     echo 'PASS: '.$label.PHP_EOL;
@@ -51,6 +52,40 @@ try {
     $DB->set_field('local_w3t_room_result','courseid',SITEID,['id'=>$resultid]);
     mentor_denied(fn()=>grading::save_grade($sessionid,$resultid,$room1,$student1,5,'',$admin),'Cross-course result rejected even for admin');
     $DB->set_field('local_w3t_room_result','courseid',$course->id,['id'=>$resultid]);
+    $DB->set_field('local_w3t_attendance','source','zoom',['sessionid'=>$sessionid,'userid'=>$student1]);
+    $originalattendance=attendance::get_attendance_by_user($sessionid)[$student1];
+    grading::save_grades_and_attendance($sessionid,$resultid,$room1,
+        [$student1=>['grade'=>2.5,'notes'=>'Separate grade feedback']],[$student1=>'late',$student2=>''],$mentor1);
+    mentor_check(attendance::get_attendance_by_user($sessionid)[$student1]==$originalattendance,
+        'Saving unchanged Zoom attendance preserves source, notes and timestamps');
+    mentor_check(!isset(attendance::get_attendance_by_user($sessionid)[$student2]),
+        'Unrecorded attendance stays unrecorded, not absent');
+    $beforecombined=grading::get_grades_by_user($sessionid,$resultid);
+    foreach ([[$student1=>'absent',$student3=>'present'],[$student1=>'invalid']] as $forged) {
+        mentor_denied(fn()=>grading::save_grades_and_attendance($sessionid,$resultid,$room1,
+            [$student1=>['grade'=>6]],$forged,$mentor1),'Forged or invalid attendance rejects the combined save');
+    }
+    mentor_denied(fn()=>grading::save_grades_and_attendance($sessionid,$resultid,$room1,
+        [$student1=>['grade'=>8]],[$student1=>'absent'],$mentor1),'Invalid grade rejects attendance update too');
+    mentor_denied(fn()=>grading::save_grades_and_attendance($sessionid,$resultid,$room2,
+        [$student3=>['grade'=>5]],[$student3=>'present'],$mentor1),'Combined save cannot target another mentor room');
+    mentor_denied(fn()=>grading::save_grades_and_attendance($sessionid,$resultid,$room1,
+        [],[$student1=>'present'],$student1),'Student cannot use combined grading and attendance');
+    mentor_check($beforecombined==grading::get_grades_by_user($sessionid,$resultid)
+        && attendance::get_attendance_by_user($sessionid)[$student1]==$originalattendance,
+        'Rejected combined requests leave both records unchanged');
+    grading::save_grades_and_attendance($sessionid,$resultid,$room1,
+        [$student1=>['grade'=>2.5,'notes'=>'Contributed while absent'],$student2=>['grade'=>null]],
+        [$student1=>'absent',$student2=>'excused'],$mentor1);
+    $savedattendance=attendance::get_attendance_by_user($sessionid);
+    mentor_check($savedattendance[$student1]->status==='absent' && $savedattendance[$student1]->source==='manual'
+        && $savedattendance[$student1]->notes===$originalattendance->notes
+        && (int)$savedattendance[$student1]->participation===4
+        && (float)grading::get_grades_by_user($sessionid,$resultid)[$student1]->grade===2.5,
+        'Combined save persists independent score and manual attendance without erasing attendance notes/history');
+    mentor_check($savedattendance[$student2]->status==='excused'
+        && !isset(grading::get_grades_by_user($sessionid,$resultid)[$student2]),
+        'Attendance can be recorded without a grade');
     $rendergrading=in_array('--grading',$argv,true);
     $renderadmin=in_array('--admin',$argv,true);
     \core\session\manager::set_user($DB->get_record('user',['id'=>$renderadmin ? $admin : $mentor1],'*',MUST_EXIST));
@@ -59,10 +94,17 @@ try {
     ob_start();
     require($CFG->dirroot.'/local/web3talents/'.($rendergrading ? 'mentor_grading.php' : 'participation.php'));
     $html=ob_get_clean();
-    if ($rendergrading) {
+    if ($rendergrading && !$renderadmin) {
         mentor_check(str_contains($html,'name="grade['.$student1.']"')
             && !str_contains($html,'name="grade['.$student3.']"')
             && !str_contains($html,'value="assignmentor"'),'Rendered mentor grading is restricted to their room');
+        mentor_check(str_contains($html,'name="attendance['.$student1.']"')
+            && !str_contains($html,'name="attendance['.$student3.']"')
+            && str_contains($html,'Save grades and attendance'), 'Mentor can mark attendance directly beside their own-room grades');
+    } else if ($rendergrading && $renderadmin) {
+        mentor_check(str_contains($html,'name="attendance['.$student3.']"')
+            && !str_contains($html,'value="autoassign"')
+            && !str_contains($html,'Auto-assign available mentors'), 'Admin grading includes attendance but no duplicate auto-assignment button');
     } else if ($renderadmin) {
         mentor_check(str_contains($html,'value="createsession"') && str_contains($html,'value="updatesession"')
             && str_contains($html,'name="status['.$student3.']"')

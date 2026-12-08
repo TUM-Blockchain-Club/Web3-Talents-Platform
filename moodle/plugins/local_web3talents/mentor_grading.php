@@ -27,6 +27,7 @@ $coursecontext = context_course::instance($course->id);
 $canassign = has_capability('local/web3talents:manage', $coursecontext)
     && has_capability('local/web3talents:assignroommentors', $coursecontext);
 $cangrade = has_capability('local/web3talents:gradeassignedroom', $coursecontext);
+$canattendance = has_capability('local/web3talents:manageparticipation', $coursecontext);
 if (!$canassign && !$cangrade) {
     require_capability('local/web3talents:gradeassignedroom', $coursecontext);
 }
@@ -91,18 +92,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new moodle_exception('error_unknown_room_result', 'local_web3talents');
         }
 
-        if ($action === 'autoassign') {
-            require_capability('local/web3talents:manage', $coursecontext);
-            require_capability('local/web3talents:assignroommentors', $coursecontext);
-            $counts = mentor_grading_service::auto_assign_available_mentors($sessionid, $resultid, (int)$USER->id);
-            redirect(
-                new moodle_url($url, ['sessionid' => $sessionid, 'resultid' => $resultid]),
-                get_string('mentor_rooms_auto_assigned', 'local_web3talents', $counts),
-                null,
-                \core\output\notification::NOTIFY_SUCCESS
-            );
-        }
-
         if ($action === 'assignmentor') {
             require_capability('local/web3talents:manage', $coursecontext);
             require_capability('local/web3talents:assignroommentors', $coursecontext);
@@ -130,8 +119,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     'notes' => $notes[$userid] ?? '',
                 ];
             }
-            mentor_grading_service::save_grades_bulk($sessionid, $resultid, $roomid, $rows, (int)$USER->id);
-            redirect(new moodle_url($url, ['sessionid' => $sessionid, 'resultid' => $resultid]), get_string('mentor_grades_saved', 'local_web3talents'), null, \core\output\notification::NOTIFY_SUCCESS);
+            $statuses = optional_param_array('attendance', [], PARAM_ALPHA);
+            mentor_grading_service::save_grades_and_attendance($sessionid, $resultid, $roomid, $rows,
+                $statuses, (int)$USER->id);
+            redirect(new moodle_url($url, ['sessionid' => $sessionid, 'resultid' => $resultid]),
+                get_string($canattendance ? 'mentor_grades_attendance_saved' : 'mentor_grades_saved', 'local_web3talents'),
+                null, \core\output\notification::NOTIFY_SUCCESS);
         }
     } catch (Throwable $exception) {
         redirect(new moodle_url($url, ['sessionid' => $sessionid, 'resultid' => $resultid]), $exception->getMessage(), null, \core\output\notification::NOTIFY_ERROR);
@@ -212,6 +205,9 @@ if (!empty($state['result']->sessionid) && (int)$state['result']->sessionid !== 
 }
 $assignments = mentor_grading_service::get_assignments_by_room($sessionid, $resultid);
 $grades = mentor_grading_service::get_grades_by_user($sessionid, $resultid);
+$attendance = participation_service::get_attendance_by_user($sessionid);
+$attendancestudents = $canattendance
+    ? \local_web3talents\local\mentor_room_access::attendance_students($sessionid, (int)$USER->id) : [];
 $mentors = participation_service::get_mentors($course);
 $mentoroptions = [0 => get_string('unassigned', 'local_web3talents')];
 foreach ($mentors as $mentor) {
@@ -223,14 +219,6 @@ if ($canassign) {
     echo $OUTPUT->heading(get_string('mentor_room_assignments_admin', 'local_web3talents'), 3);
     echo html_writer::tag('p', s($sessions[$sessionid]->name) . ' · ' . userdate($sessions[$sessionid]->sessiondate),
         ['class' => 'fw-bold']);
-    echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false), 'class' => 'mb-3']);
-    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'autoassign']);
-    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sessionid', 'value' => $sessionid]);
-    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'resultid', 'value' => $resultid]);
-    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
-    echo html_writer::tag('button', get_string('auto_assign_available_mentors', 'local_web3talents'), ['type' => 'submit', 'class' => 'btn btn-primary']);
-    echo html_writer::end_tag('form');
-
     $assignmenttable = new html_table();
     $assignmenttable->head = [
         get_string('room', 'local_web3talents'),
@@ -304,22 +292,33 @@ foreach ($visiblerooms as $roomstate) {
         get_string('email', 'local_web3talents'),
         get_string('topic', 'local_web3talents'),
         get_string('partner_group', 'local_web3talents'),
+        get_string('attendance_status', 'local_web3talents'),
         get_string('presentation_grade', 'local_web3talents'),
         get_string('notes', 'local_web3talents'),
     ];
     foreach ($studentrows as $userid => $row) {
         $grade = $grades[$userid] ?? null;
+        $attendancerecord = $attendance[$userid] ?? null;
+        $attendanceoptions = participation_service::attendance_statuses();
+        if (!$attendancerecord) {
+            $attendanceoptions = ['' => get_string('attendance_unrecorded', 'local_web3talents')] + $attendanceoptions;
+        }
         $table->data[] = [
             fullname($row['user']),
             s($row['user']->email),
             format_string($row['topic']),
             format_string($row['group']),
+            isset($attendancestudents[$userid])
+                ? html_writer::select($attendanceoptions, "attendance[{$userid}]", $attendancerecord->status ?? '',
+                    false, ['class' => 'form-select', 'aria-label' => get_string('attendance_status', 'local_web3talents') . ': ' . fullname($row['user'])])
+                : s($attendanceoptions[$attendancerecord->status ?? ''] ?? get_string('attendance_unrecorded', 'local_web3talents')),
             html_writer::select($gradeoptions, "grade[{$userid}]", $grade ? number_format((float)$grade->grade, 1, '.', '') : -1, false, ['class' => 'form-select', 'aria-label' => get_string('presentation_grade', 'local_web3talents') . ': ' . fullname($row['user'])]),
             html_writer::empty_tag('input', ['name' => "notes[{$userid}]", 'type' => 'text', 'class' => 'form-control', 'value' => $grade->notes ?? '']),
         ];
     }
-    echo html_writer::table($table);
-    echo html_writer::tag('button', get_string('save_grades', 'local_web3talents'), ['type' => 'submit', 'class' => 'btn btn-primary']);
+    echo html_writer::div(html_writer::table($table), 'table-responsive');
+    echo html_writer::tag('button', get_string($canattendance ? 'save_grades_attendance' : 'save_grades', 'local_web3talents'),
+        ['type' => 'submit', 'class' => 'btn btn-primary']);
     echo html_writer::end_tag('form');
     echo $OUTPUT->box_end();
 }

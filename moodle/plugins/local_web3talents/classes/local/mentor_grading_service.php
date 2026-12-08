@@ -269,6 +269,52 @@ class mentor_grading_service {
         }
     }
 
+    /** Save one room's grades and attendance together, retaining unchanged Zoom records and attendance notes. */
+    public static function save_grades_and_attendance(int $sessionid, int $resultid, int $roomid,
+            array $grades, array $statuses, int $actorid): void {
+        global $DB;
+        mentor_room_access::require_grade_room($sessionid, $resultid, $roomid, $actorid);
+        $session = participation_service::get_session($sessionid);
+        $context = \context_course::instance($session->courseid);
+        require_capability('local/web3talents:gradeassignedroom', $context, $actorid);
+        $state = room_assignment_service::get_result_state($resultid);
+        $allowed = [];
+        if ($statuses) {
+            require_capability('local/web3talents:manageparticipation', $context, $actorid);
+            $allowed = mentor_room_access::attendance_students($sessionid, $actorid);
+        }
+        foreach ($statuses as $userid => $status) {
+            if (!self::room_has_student($state, $roomid, (int)$userid) || !isset($allowed[$userid])) {
+                throw new moodle_exception('error_not_assigned_room', 'local_web3talents');
+            }
+            if ($status !== '' && !array_key_exists($status, participation_service::attendance_statuses())) {
+                throw new moodle_exception('error_invalid_attendance_status', 'local_web3talents');
+            }
+        }
+        // Validate scores before opening the transaction, so invalid requests cannot partially save.
+        foreach ($grades as $userid => $row) {
+            if (!self::room_has_student($state, $roomid, (int)$userid)) {
+                throw new moodle_exception('error_grade_student_not_in_room', 'local_web3talents');
+            }
+            $grades[$userid]['grade'] = self::normalise_grade($row['grade'] ?? null);
+        }
+        $lock = zoom_attendance_service::session_lock($sessionid);
+        $tx = $DB->start_delegated_transaction();
+        try {
+            self::save_grades_bulk($sessionid, $resultid, $roomid, $grades, $actorid);
+            $existing = participation_service::get_attendance_by_user($sessionid);
+            foreach ($statuses as $userid => $status) {
+                $old = $existing[$userid] ?? null;
+                // Unrecorded is not absent. Saving unchanged attendance must not override Zoom.
+                if ($status === '' || ($old && $old->status === $status)) { continue; }
+                participation_service::save_attendance($sessionid, (int)$userid, $status, 0,
+                    (string)($old->notes ?? ''), $actorid);
+            }
+            $tx->allow_commit();
+        } catch (\Throwable $e) { $tx->rollback($e); }
+        finally { $lock->release(); }
+    }
+
     /**
      * Save or clear one student presentation grade.
      *
