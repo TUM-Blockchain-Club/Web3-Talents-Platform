@@ -20,6 +20,10 @@ for test in team-drafts generated-room-mentors mentor-session-selection; do
   "${dc[@]}" exec -T web php admin/cli/purge_caches.php
   "${dc[@]}" exec -T web php "/opt/web3talents/tooling/validate-${test}.php"
 done
+for mode in mentor admin student; do
+  "${dc[@]}" exec -T web php admin/cli/purge_caches.php
+  "${dc[@]}" exec -T web php /opt/web3talents/tooling/validate-mentor-room-overview.php "--$mode"
+done
 for mode in mentor admin; do
   "${dc[@]}" exec -T web php admin/cli/purge_caches.php
   args=(--grading)

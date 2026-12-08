@@ -278,6 +278,7 @@ $string['error_invalid_availability_status'] = 'Invalid mentor availability stat
 $string['my_room_assignment'] = 'My room assignment';
 $string['my_room_assignment_intro'] = 'Use this room information for the current Web3 Talents live session.';
 $string['mentor_room_assignments'] = 'Room assignments overview';
+$string['room_mentor_unassigned'] = 'Mentor not assigned yet';
 $string['mentor_room_assignments_intro'] = '{$a} room assignments are shown read-only for live-session preparation.';
 $string['no_visible_room_assignment'] = 'No room assignment is available yet.';
 $string['session'] = 'Session';

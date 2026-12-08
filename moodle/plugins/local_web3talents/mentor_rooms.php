@@ -16,6 +16,7 @@
 require_once(__DIR__ . '/../../config.php');
 
 use local_web3talents\local\room_assignment_service;
+use local_web3talents\local\room_mentor_service;
 use local_web3talents\local\topic_round_service;
 
 $course = topic_round_service::get_configured_course();
@@ -41,11 +42,14 @@ if (!$result) {
 }
 
 $state = room_assignment_service::get_result_state((int)$result->id);
+$mentors = room_mentor_service::contacts($result);
 echo html_writer::tag('p', get_string('mentor_room_assignments_intro', 'local_web3talents', format_string($state['round']->name)), ['class' => 'lead']);
 
 foreach ($state['rooms'] as $roomstate) {
     echo $OUTPUT->box_start('generalbox mb-3');
-    echo $OUTPUT->heading(s($roomstate['room']->roomname), 3);
+    $mentor = $mentors[(int)$roomstate['room']->id] ?? null;
+    $mentorname = $mentor ? fullname($mentor) : get_string('room_mentor_unassigned', 'local_web3talents');
+    echo $OUTPUT->heading(s($roomstate['room']->roomname . ' — ' . $mentorname), 3);
 
     $table = new html_table();
     $table->head = [
