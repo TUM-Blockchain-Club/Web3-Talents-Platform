@@ -29,7 +29,8 @@ if ($mode === 'rooms') {
     $times = ['timecreated' => time(), 'timemodified' => time()];
     $psetid = $DB->insert_record('local_w3t_pset', $times + ['courseid' => $fixturecourse->id, 'name' => 'Navigation fixture']);
     $roundid = $DB->insert_record('local_w3t_round', $times + ['courseid' => $fixturecourse->id,
-        'partnersetid' => $psetid, 'name' => 'Navigation fixture', 'status' => 'finalized']);
+        'partnersetid' => $psetid, 'name' => 'Navigation fixture', 'status' => 'finalized',
+        'opentime' => time() - 7200, 'closetime' => time() - 3600]);
     $resultid = $DB->insert_record('local_w3t_room_result', $times + ['courseid' => $fixturecourse->id,
         'roundid' => $roundid, 'roomcount' => 1, 'generatedby' => get_admin()->id]);
     $DB->insert_record('local_w3t_room', ['resultid' => $resultid, 'roomname' => 'Room1']);
