@@ -88,7 +88,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     \core\output\notification::NOTIFY_ERROR
                 );
             }
-            topic_round_service::create_partner_set_with_groups((int)$course->id, $setname, $parsed['groups']);
+            $teamlock = \core\lock\lock_config::get_lock_factory('local_web3talents')->get_lock('team-activation-' . $course->id, 10);
+            if (!$teamlock) { throw new moodle_exception('team_draft_busy', 'local_web3talents'); }
+            try {
+                if (topic_round_service::has_open_round((int)$course->id)) {
+                    throw new moodle_exception('team_draft_open_round', 'local_web3talents');
+                }
+                topic_round_service::create_partner_set_with_groups((int)$course->id, $setname, $parsed['groups']);
+            } finally { $teamlock->release(); }
             redirect($url, get_string('partner_set_saved', 'local_web3talents'), null, \core\output\notification::NOTIFY_SUCCESS);
         }
 
@@ -163,6 +170,11 @@ echo local_web3talents_action_bar([
     ],
 ]);
 
+echo $OUTPUT->box_start('generalbox mb-4');
+echo $OUTPUT->heading('Automatic team draft', 3);
+echo html_writer::tag('p', 'Generate teams of three from enrolled participants, review and edit them, then activate when ready. Later drafts try to avoid previous teammates. Generating a draft does not publish teams or open topic selection.');
+echo html_writer::link(new moodle_url('/local/web3talents/team_drafts.php'), 'Generate / review team draft', ['class' => 'btn btn-primary']);
+echo $OUTPUT->box_end();
 echo html_writer::start_div('row');
 echo html_writer::start_div('col-md-6');
 echo $OUTPUT->box_start('generalbox');
@@ -203,7 +215,8 @@ if ($active) {
         echo html_writer::label(get_string('topic_round_name', 'local_web3talents'), 'roundname');
         echo html_writer::empty_tag('input', ['id' => 'roundname', 'name' => 'roundname', 'type' => 'text', 'class' => 'form-control mb-2', 'value' => 'Week ' . userdate(time(), '%V') . ' Topic Selection']);
         echo html_writer::label(get_string('default_group_slots', 'local_web3talents'), 'defaultslots');
-        echo html_writer::empty_tag('input', ['id' => 'defaultslots', 'name' => 'defaultslots', 'type' => 'number', 'min' => 1, 'class' => 'form-control mb-2', 'value' => 5, 'aria-describedby' => 'defaultslots-help']);
+        $teamslots = max(1, (int)ceil(count($state['groups'][(int)$active->id] ?? []) / 4));
+        echo html_writer::empty_tag('input', ['id' => 'defaultslots', 'name' => 'defaultslots', 'type' => 'number', 'min' => 1, 'class' => 'form-control mb-2', 'value' => $teamslots, 'aria-describedby' => 'defaultslots-help']);
         echo html_writer::tag('p', get_string('default_group_slots_help', 'local_web3talents'), ['id' => 'defaultslots-help', 'class' => 'form-text mb-3']);
         foreach (topic_round_service::default_topics() as $index => $topicname) {
             $fieldid = 'topic_' . $index;

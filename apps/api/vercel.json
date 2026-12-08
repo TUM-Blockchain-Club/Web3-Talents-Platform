@@ -1,4 +1,5 @@
 {
+  "git": { "deploymentEnabled": false },
   "installCommand": "cd ../.. && pnpm install --frozen-lockfile --ignore-scripts",
   "buildCommand": "cd ../.. && pnpm --filter @web3-talents/api... build"
 }

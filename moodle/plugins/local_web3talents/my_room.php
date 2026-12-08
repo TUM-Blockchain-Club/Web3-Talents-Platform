@@ -59,5 +59,6 @@ $table->data[] = [
 
 echo html_writer::tag('p', get_string('my_room_assignment_intro', 'local_web3talents'), ['class' => 'lead']);
 echo html_writer::table($table);
+echo \local_web3talents\output\student_mentor::render($course, $state['round']);
 
 echo $OUTPUT->footer();

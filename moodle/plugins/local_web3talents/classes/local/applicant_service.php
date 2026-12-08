@@ -20,6 +20,14 @@ use stdClass;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class applicant_service {
+    /** Applies to automatic invitations and explicit resend actions, not core password resets. */
+    public static function activation_emails_enabled(): bool {
+        return get_config('local_web3talents', 'activation_emails_enabled') === '1';
+    }
+
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_DISCUSSION = 'discussion';
+    public const STATUS_REJECTED = 'rejected';
     public const STATUS_ACCEPTED = 'accepted';
     public const STATUS_ACCOUNT_CREATED = 'accountcreated';
     public const STATUS_ACCOUNT_ACTIVATED = 'accountactivated';
@@ -33,6 +41,9 @@ class applicant_service {
      */
     public static function statuses(): array {
         return [
+            self::STATUS_PENDING => get_string('applicant_status_pending', 'local_web3talents'),
+            self::STATUS_DISCUSSION => get_string('applicant_status_discussion', 'local_web3talents'),
+            self::STATUS_REJECTED => get_string('applicant_status_rejected', 'local_web3talents'),
             self::STATUS_ACCEPTED => get_string('applicant_status_accepted', 'local_web3talents'),
             self::STATUS_ACCOUNT_CREATED => get_string('applicant_status_accountcreated', 'local_web3talents'),
             self::STATUS_ACCOUNT_ACTIVATED => get_string('applicant_status_accountactivated', 'local_web3talents'),
@@ -41,8 +52,89 @@ class applicant_service {
         ];
     }
 
+    /** Queue filters are separate from persisted workflow statuses. */
+    public static function review_filters(): array {
+        return [
+            'toreview' => get_string('review_filter_toreview', 'local_web3talents'),
+            'allaccepted' => get_string('review_filter_allaccepted', 'local_web3talents'),
+            'setupactivated' => get_string('setup_activated', 'local_web3talents'),
+            'setuppending' => get_string('setup_pending', 'local_web3talents'),
+        ] + self::statuses();
+    }
+
+    /** Use the same status membership for overview totals and aggregate filters. */
+    private static function review_status_groups(): array {
+        return [
+            'allaccepted' => [self::STATUS_ACCEPTED, self::STATUS_ACCOUNT_CREATED, self::STATUS_ACCOUNT_ACTIVATED],
+            'toreview' => [self::STATUS_PENDING, self::STATUS_DISCUSSION],
+        ];
+    }
+
+    /** Global queue totals, independent of search, pagination and selected filter. */
+    public static function applicant_overview(): array {
+        global $DB;
+        $totals = ['total' => 0, 'accepted' => 0, 'rejected' => 0, 'toreview' => 0, 'other' => 0];
+        $groups = self::review_status_groups();
+        $counts = $DB->get_records_sql('SELECT status, COUNT(1) AS applicantcount
+            FROM {local_web3talents_app} GROUP BY status');
+        foreach ($counts as $row) {
+            $count = (int)$row->applicantcount;
+            $bucket = match (true) {
+                in_array($row->status, $groups['allaccepted'], true) => 'accepted',
+                in_array($row->status, $groups['toreview'], true) => 'toreview',
+                $row->status === self::STATUS_REJECTED => 'rejected',
+                default => 'other',
+            };
+            $totals['total'] += $count;
+            $totals[$bucket] += $count;
+        }
+        return $totals;
+    }
+
+    /** Current participant applicants only; no mentors, deleted accounts or non-applicant users. */
+    public static function account_setup_rows(): array {
+        global $DB;
+        $course = participation_service::get_configured_course();
+        $context = \context_course::instance($course->id);
+        $students = array_filter(participation_service::get_students($course),
+            fn($u) => !$u->suspended && !is_siteadmin($u)
+                && !has_capability('local/web3talents:viewmentorrooms', $context, $u->id)
+                && !has_capability('local/web3talents:manage', $context, $u->id));
+        if (!$students) { return []; }
+        [$insql, $params] = $DB->get_in_or_equal(array_keys($students), SQL_PARAMS_NAMED, 'setupuser');
+        $params['setupcreated'] = self::STATUS_ACCOUNT_CREATED;
+        $params['setupactivated'] = self::STATUS_ACCOUNT_ACTIVATED;
+        $rows = $DB->get_records_sql("SELECT id, userid, status FROM {local_web3talents_app}
+            WHERE userid $insql AND status IN (:setupcreated, :setupactivated) ORDER BY id ASC", $params);
+        // Match the first applicant record used by the agreement workflow, avoiding duplicate counts.
+        $seen = [];
+        foreach ($rows as $id => $row) {
+            if (isset($seen[$row->userid])) { unset($rows[$id]); }
+            $seen[$row->userid] = true;
+        }
+        return $rows;
+    }
+
+    /** Use the recorded first agreement time, never the editable application modification date. */
+    public static function activation_times(array $userids): array {
+        global $DB;
+        $userids = array_values(array_unique(array_filter(array_map('intval', $userids))));
+        if (!$userids) { return []; }
+        [$insql, $params] = $DB->get_in_or_equal($userids, SQL_PARAMS_NAMED, 'activationuser');
+        return $DB->get_records_sql("SELECT userid, MIN(agreedtime) AS activatedtime
+            FROM {local_web3talents_agree} WHERE userid $insql GROUP BY userid", $params);
+    }
+
+    public static function account_setup_overview(): array {
+        $rows = self::account_setup_rows();
+        $activated = array_filter($rows, fn($row) => $row->status === self::STATUS_ACCOUNT_ACTIVATED);
+        $times = self::activation_times(array_column($activated, 'userid'));
+        return ['activated' => count($activated), 'pending' => count($rows) - count($activated),
+            'total' => count($rows), 'lastactivation' => $times ? max(array_column($times, 'activatedtime')) : 0];
+    }
+
     /**
-     * Create or update an accepted-applicant record by email address.
+     * Insert a pending application, preserving any existing record with the same email.
      *
      * @param stdClass|array $data Applicant data.
      * @param string $source Source label.
@@ -50,6 +142,17 @@ class applicant_service {
      * @return stdClass
      */
     public static function upsert_applicant($data, string $source = 'manual', ?int $actorid = null): stdClass {
+        $data = (object)$data;
+        $lock = application_review_service::lock((string)($data->email ?? ''));
+        try {
+            return self::insert_applicant_if_new($data, $source, $actorid);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /** Re-import never changes answers, identity, comments or decisions already under review. */
+    private static function insert_applicant_if_new($data, string $source, ?int $actorid): stdClass {
         global $DB, $USER;
 
         $data = (object)$data;
@@ -61,11 +164,12 @@ class applicant_service {
         }
 
         $record = $DB->get_record('local_web3talents_app', ['email' => $email]);
-        $status = self::normalise_status($data->status ?? self::STATUS_ACCEPTED);
-        if ($record && in_array($record->status, [self::STATUS_ACCOUNT_CREATED, self::STATUS_ACCOUNT_ACTIVATED], true)
-                && $status === self::STATUS_ACCEPTED) {
-            $status = $record->status;
+        if ($record) {
+            $record->wasinserted = false;
+            return $record;
         }
+        // No imported or manually supplied status can bypass independent review.
+        $status = self::STATUS_PENDING;
 
         $values = [
             'firstname' => self::required_text($data->firstname ?? ''),
@@ -74,24 +178,22 @@ class applicant_service {
             'cohortid' => self::required_text($data->cohortid ?? 'fundamentals'),
             'status' => $status,
             'notes' => trim((string)($data->notes ?? '')),
+            'responses' => $data->responses ?? null,
+            'submissionid' => !empty($data->submissionid) ? $data->submissionid : null,
             'source' => clean_param($source, PARAM_ALPHANUMEXT),
-            'retentionuntil' => $record->retentionuntil ?? ($now + 30 * 24 * 60 * 60),
+            // The activation window starts when the account is created, not while awaiting review.
+            'retentionuntil' => null,
             'timemodified' => $now,
         ];
-
-        if ($record) {
-            $values['id'] = $record->id;
-            $DB->update_record('local_web3talents_app', (object)$values);
-            self::log_event('applicant_updated', $actorid, null, ['email' => $email, 'source' => $source]);
-            return $DB->get_record('local_web3talents_app', ['id' => $record->id], '*', MUST_EXIST);
-        }
 
         $values['createdby'] = $actorid;
         $values['importedby'] = $source === 'manual' ? null : $actorid;
         $values['timecreated'] = $now;
         $id = $DB->insert_record('local_web3talents_app', (object)$values);
         self::log_event('applicant_created', $actorid, null, ['email' => $email, 'source' => $source]);
-        return $DB->get_record('local_web3talents_app', ['id' => $id], '*', MUST_EXIST);
+        $record = $DB->get_record('local_web3talents_app', ['id' => $id], '*', MUST_EXIST);
+        $record->wasinserted = true;
+        return $record;
     }
 
     /**
@@ -161,30 +263,71 @@ class applicant_service {
      * @param int $limit Result limit.
      * @return array
      */
-    public static function search_applicants(string $query = '', int $limit = 100): array {
+    public static function search_applicants(string $query = '', int $limit = 100, int $offset = 0, string $status = ''): array {
         global $DB;
+        [$where, $params] = self::applicant_search_filter($query, $status);
+        $records = $DB->get_records_select(
+            'local_web3talents_app',
+            $where,
+            $params,
+            'id ASC', // Stable queue: reviews never reorder entries; new applications append.
+            '*',
+            $offset,
+            $limit
+        );
+        $times = self::activation_times(array_column($records, 'userid'));
+        foreach ($records as $record) {
+            $record->activatedtime = $record->status === self::STATUS_ACCOUNT_ACTIVATED
+                ? (int)($times[$record->userid]->activatedtime ?? 0) : 0;
+        }
+        return $records;
+    }
 
+    /** Count the same filtered records as search_applicants, without loading responses. */
+    public static function count_applicants(string $query = '', string $status = ''): int {
+        global $DB;
+        [$where, $params] = self::applicant_search_filter($query, $status);
+        return $DB->count_records_select('local_web3talents_app', $where, $params);
+    }
+
+    private static function applicant_search_filter(string $query, string $status = ''): array {
+        global $DB;
+        if ($status !== '' && !array_key_exists($status, self::review_filters())) {
+            throw new \invalid_parameter_exception('Unknown applicant status.');
+        }
+        $statuswhere = $status === '' ? '' : 'status = :filterstatus';
+        $statusparams = $status === '' ? [] : ['filterstatus' => $status];
+        if (in_array($status, ['setupactivated', 'setuppending'], true)) {
+            $target = $status === 'setupactivated' ? self::STATUS_ACCOUNT_ACTIVATED : self::STATUS_ACCOUNT_CREATED;
+            $ids = array_keys(array_filter(self::account_setup_rows(), fn($row) => $row->status === $target));
+            if ($ids) {
+                [$insql, $statusparams] = $DB->get_in_or_equal($ids, SQL_PARAMS_NAMED, 'setupapp');
+                $statuswhere = 'id ' . $insql;
+            } else {
+                $statuswhere = '1 = 0';
+                $statusparams = [];
+            }
+        }
+        $groups = self::review_status_groups();
+        if (isset($groups[$status])) {
+            $statusparams = [];
+            foreach ($groups[$status] as $index => $member) {
+                $statusparams['filterstatus' . $index] = $member;
+            }
+            $statuswhere = 'status IN (:' . implode(', :', array_keys($statusparams)) . ')';
+        }
         $query = trim($query);
         if ($query === '') {
-            return $DB->get_records('local_web3talents_app', null, 'timemodified DESC, id DESC', '*', 0, $limit);
+            return [$statuswhere, $statusparams];
         }
-
         $like = '%' . $DB->sql_like_escape($query) . '%';
         $conditions = [
             $DB->sql_like('firstname', ':firstname', false),
             $DB->sql_like('lastname', ':lastname', false),
             $DB->sql_like('email', ':email', false),
         ];
-        $params = ['firstname' => $like, 'lastname' => $like, 'email' => $like];
-        return $DB->get_records_select(
-            'local_web3talents_app',
-            implode(' OR ', $conditions),
-            $params,
-            'timemodified DESC, id DESC',
-            '*',
-            0,
-            $limit
-        );
+        return ['(' . implode(' OR ', $conditions) . ')' . ($statuswhere ? ' AND ' . $statuswhere : ''),
+            ['firstname' => $like, 'lastname' => $like, 'email' => $like] + $statusparams];
     }
 
     /**
@@ -195,13 +338,28 @@ class applicant_service {
      * @return stdClass Created Moodle user.
      */
     public static function create_student_account(int $applicantid, ?int $actorid = null): stdClass {
+        global $DB;
+        application_review_service::require_reviewer(true);
+        $applicant = $DB->get_record('local_web3talents_app', ['id' => $applicantid], '*', MUST_EXIST);
+        $lock = application_review_service::lock($applicant->email);
+        try {
+            return self::create_reviewed_account($applicantid);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private static function create_reviewed_account(int $applicantid): stdClass {
         global $CFG, $DB, $USER;
 
         require_once($CFG->dirroot . '/user/lib.php');
         require_once($CFG->libdir . '/enrollib.php');
 
-        $actorid = $actorid ?? (int)$USER->id;
+        $actorid = (int)$USER->id;
         $applicant = $DB->get_record('local_web3talents_app', ['id' => $applicantid], '*', MUST_EXIST);
+        if (!application_review_service::summary($applicantid)['ready']) {
+            throw new moodle_exception('review_two_required', 'local_web3talents');
+        }
         if ($applicant->status !== self::STATUS_ACCEPTED) {
             throw new moodle_exception('error_applicant_not_accepted', 'local_web3talents');
         }
@@ -223,8 +381,6 @@ class applicant_service {
             'firstname' => $applicant->firstname,
             'lastname' => $applicant->lastname,
             'email' => $applicant->email,
-            'city' => 'Munich',
-            'country' => 'DE',
             'lang' => current_language(),
         ];
 
@@ -237,13 +393,15 @@ class applicant_service {
             $user = $DB->get_record('user', ['id' => $userid], '*', MUST_EXIST);
             set_user_preference('auth_forcepasswordchange', 1, $user);
 
-            if (!enrol_try_internal_enrol($course->id, $userid, $roleid)) {
+            if (!self::enrol_reviewed_student($course->id, $userid, $roleid)) {
                 throw new moodle_exception('error_enrol_failed', 'local_web3talents');
             }
 
             $applicant->userid = $userid;
             $applicant->status = self::STATUS_ACCOUNT_CREATED;
             $applicant->accountcreatedtime = $now;
+            // Do not expire an account while its invitation is deliberately held.
+            $applicant->retentionuntil = self::activation_emails_enabled() ? $now + 30 * DAYSECS : null;
             $applicant->timemodified = $now;
             $DB->update_record('local_web3talents_app', $applicant);
 
@@ -265,6 +423,25 @@ class applicant_service {
         return $user;
     }
 
+    /** The branded invitation is the only welcome email sent by this workflow. */
+    private static function enrol_reviewed_student(int $courseid, int $userid, int $roleid): bool {
+        global $DB;
+        if (!enrol_is_enabled('manual') || !($plugin = enrol_get_plugin('manual')) ||
+                !$DB->record_exists('role', ['id' => $roleid])) {
+            return false;
+        }
+        $instances = $DB->get_records('enrol',
+            ['enrol' => 'manual', 'courseid' => $courseid, 'status' => ENROL_INSTANCE_ENABLED], 'sortorder,id ASC');
+        if (!$instances) {
+            return false;
+        }
+        // The welcome-message hook receives this instance. Do not alter the stored course settings.
+        $instance = clone reset($instances);
+        $instance->customint1 = ENROL_DO_NOT_SEND_EMAIL;
+        $plugin->enrol_user($instance, $userid, $roleid);
+        return true;
+    }
+
     /**
      * Send the activation email for an applicant account and record the send time.
      *
@@ -274,17 +451,31 @@ class applicant_service {
      * @return bool Whether the email was accepted for delivery.
      */
     private static function send_activation_email(stdClass $applicant, stdClass $user, int $actorid): bool {
-        global $DB;
+        global $DB, $CFG;
 
+        if (!self::activation_emails_enabled()) {
+            // Check before generating a token or calling the mailer.
+            self::log_event('student_activation_email_paused', $actorid, null, [
+                'applicantid' => (int)$applicant->id, 'userid' => (int)$user->id,
+            ]);
+            return false;
+        }
         $sent = false;
         try {
-            $sent = (bool)setnew_password_and_mail($user);
+            // Moodle's noemailever mode returns success without sending. Do not mark that as delivery.
+            if (empty($CFG->noemailever)) {
+                $sent = invitation_mailer::send($user);
+            }
         } catch (\Throwable $exception) {
             $sent = false;
         }
 
         if ($sent) {
             $DB->set_field('local_web3talents_app', 'activationemailsenttime', time(), ['id' => $applicant->id]);
+            if (empty($applicant->retentionuntil)) {
+                $DB->set_field('local_web3talents_app', 'retentionuntil', time() + 30 * DAYSECS,
+                    ['id' => $applicant->id]);
+            }
             return true;
         }
 
@@ -305,16 +496,23 @@ class applicant_service {
     public static function resend_activation_email(int $applicantid, ?int $actorid = null): bool {
         global $CFG, $DB, $USER;
 
+        application_review_service::require_reviewer(true);
         require_once($CFG->dirroot . '/user/lib.php');
 
-        $actorid = $actorid ?? (int)$USER->id;
+        $actorid = (int)$USER->id;
         $applicant = $DB->get_record('local_web3talents_app', ['id' => $applicantid], '*', MUST_EXIST);
-        if (empty($applicant->userid)) {
-            throw new moodle_exception('error_applicant_has_no_account', 'local_web3talents');
-        }
-        $user = $DB->get_record('user', ['id' => $applicant->userid, 'deleted' => 0], '*', MUST_EXIST);
+        $lock = application_review_service::lock($applicant->email);
+        try {
+            $applicant = $DB->get_record('local_web3talents_app', ['id' => $applicantid], '*', MUST_EXIST);
+            if (empty($applicant->userid)) {
+                throw new moodle_exception('error_applicant_has_no_account', 'local_web3talents');
+            }
+            $user = $DB->get_record('user', ['id' => $applicant->userid, 'deleted' => 0], '*', MUST_EXIST);
 
-        return self::send_activation_email($applicant, $user, $actorid);
+            return self::send_activation_email($applicant, $user, $actorid);
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -429,7 +627,7 @@ class applicant_service {
     private static function get_configured_course(): stdClass {
         global $DB;
 
-        $shortname = get_config('local_web3talents', 'fundamentals_course_shortname') ?: 'W3T-FUNDAMENTALS-DEV';
+        $shortname = get_config('local_web3talents', 'fundamentals_course_shortname') ?: 'Blockchain Fundamentals 1';
         $course = $DB->get_record('course', ['shortname' => $shortname]);
         if (!$course) {
             throw new moodle_exception('error_course_missing', 'local_web3talents');

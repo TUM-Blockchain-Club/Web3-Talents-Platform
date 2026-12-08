@@ -45,6 +45,7 @@ $PAGE->set_heading(get_string('choose_weekly_topic', 'local_web3talents'));
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('choose_weekly_topic', 'local_web3talents'));
+echo \local_web3talents\output\team_card::render($course);
 
 if (!$round) {
     echo $OUTPUT->notification(get_string('no_topic_round_available', 'local_web3talents'), \core\output\notification::NOTIFY_INFO);
@@ -64,11 +65,12 @@ if (!$state['pgroup']) {
     exit;
 }
 
-$membernames = array_map('fullname', $state['members']);
-echo html_writer::tag('p', get_string('your_partner_group', 'local_web3talents', (object)[
-    'group' => format_string($state['pgroup']->name),
-    'members' => implode(', ', $membernames),
-]));
+$finalassignment = \local_web3talents\output\final_topic_assignment::render($course, $round);
+if ($finalassignment !== '') {
+    echo $finalassignment;
+    echo $OUTPUT->footer();
+    exit;
+}
 
 if ($topic) {
     echo $OUTPUT->notification(get_string('current_topic_choice', 'local_web3talents', format_string($topic->name)), \core\output\notification::NOTIFY_INFO);

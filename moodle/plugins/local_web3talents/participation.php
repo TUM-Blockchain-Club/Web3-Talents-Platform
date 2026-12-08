@@ -18,6 +18,7 @@ require_once($CFG->libdir . '/adminlib.php');
 require_once($CFG->dirroot . '/local/web3talents/lib.php');
 
 use local_web3talents\local\participation_service;
+use local_web3talents\local\mentor_room_access;
 
 $course = participation_service::get_configured_course();
 require_login();
@@ -41,6 +42,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_sesskey();
     try {
         if ($action === 'createsession' || $action === 'updatesession') {
+            require_capability('local/web3talents:manage', $coursecontext);
             $name = required_param('sessionname', PARAM_TEXT);
             $dateinput = required_param('sessiondate', PARAM_RAW_TRIMMED);
             $notes = optional_param('sessionnotes', '', PARAM_TEXT);
@@ -73,16 +75,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$DB->record_exists('local_w3t_session', ['id' => $sessionid, 'courseid' => $course->id])) {
                 throw new moodle_exception('error_unknown_session', 'local_web3talents');
             }
-            $students = participation_service::get_students($course);
+            $students = mentor_room_access::attendance_students($sessionid, (int)$USER->id);
             $statuses = required_param_array('status', PARAM_ALPHA);
-            $participation = required_param_array('participation', PARAM_INT);
             $notes = optional_param_array('notes', [], PARAM_TEXT);
+            if (array_diff_key($statuses, $students) || array_diff_key($notes, $students)) {
+                throw new moodle_exception('error_not_assigned_room', 'local_web3talents');
+            }
             $rows = [];
+            $existing = participation_service::get_attendance_by_user($sessionid);
             foreach ($students as $student) {
                 $userid = (int)$student->id;
+                if (empty($statuses[$userid])) {
+                    continue; // Unrecorded is not absent.
+                }
+                $old = $existing[$userid] ?? null;
+                if ($old && $old->status === $statuses[$userid]
+                        && (string)$old->notes === trim($notes[$userid] ?? '')) {
+                    continue; // Do not turn unchanged automatic rows into manual overrides.
+                }
                 $rows[$userid] = [
                     'status' => $statuses[$userid] ?? participation_service::ATTENDANCE_ABSENT,
-                    'participation' => (int)($participation[$userid] ?? 0),
                     'notes' => $notes[$userid] ?? '',
                 ];
             }
@@ -101,7 +113,7 @@ if ((!$selectedsessionid || $unknownsession) && $sessions) {
     $selectedsessionid = (int)reset($sessions)->id;
 }
 $selectedsession = isset($sessions[$selectedsessionid]) ? $sessions[$selectedsessionid] : null;
-$students = participation_service::get_students($course);
+$students = $selectedsession ? mentor_room_access::attendance_students((int)$selectedsession->id, (int)$USER->id) : [];
 $attendance = $selectedsession ? participation_service::get_attendance_by_user((int)$selectedsession->id) : [];
 $availability = $selectedsession ? participation_service::get_availability_by_user((int)$selectedsession->id) : [];
 $mentors = participation_service::get_mentors($course);
@@ -139,6 +151,7 @@ echo local_web3talents_action_bar([
     ],
 ]);
 
+if ($isprogramadmin) {
 echo $OUTPUT->box_start('generalbox mb-4');
 echo $OUTPUT->heading(get_string('create_session', 'local_web3talents'), 3);
 echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false), 'class' => 'row g-2']);
@@ -165,6 +178,7 @@ echo html_writer::div(
 );
 echo html_writer::end_tag('form');
 echo $OUTPUT->box_end();
+}
 
 if (!$sessions) {
     echo $OUTPUT->notification(get_string('no_sessions', 'local_web3talents'), \core\output\notification::NOTIFY_INFO);
@@ -186,6 +200,7 @@ if ($selectedsession) {
     echo $OUTPUT->heading(format_string($selectedsession->name), 3);
 
     // Explicit edit path: Create above only ever inserts.
+    if ($isprogramadmin) {
     echo $OUTPUT->box_start('generalbox mb-4');
     echo $OUTPUT->heading(get_string('edit_session', 'local_web3talents'), 4);
     echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false), 'class' => 'row g-2']);
@@ -224,8 +239,17 @@ if ($selectedsession) {
         echo html_writer::tag('p', get_string('mentor_availability_summary', 'local_web3talents') . ' ' . s(implode('; ', $mentoritems)));
     }
 
-    $statuses = participation_service::attendance_statuses();
-    $scores = array_combine(range(0, 5), range(0, 5));
+    echo html_writer::link(new moodle_url('/local/web3talents/zoom_attendance.php', ['sessionid' => $selectedsession->id]),
+        'Zoom attendance and unmatched attendees', ['class' => 'btn btn-secondary mb-3']);
+    }
+    if (!$students) {
+        echo $OUTPUT->notification(get_string('attendance_no_assigned_students', 'local_web3talents'),
+            \core\output\notification::NOTIFY_INFO);
+        echo $OUTPUT->footer();
+        exit;
+    }
+    $zoomtotals = \local_web3talents\local\zoom_attendance_service::totals((int)$selectedsession->id);
+    $statuses = ['' => 'Not recorded'] + participation_service::attendance_statuses();
     echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false)]);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'saveattendance']);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sessionid', 'value' => $selectedsession->id]);
@@ -235,17 +259,19 @@ if ($selectedsession) {
         get_string('student', 'local_web3talents'),
         get_string('email', 'local_web3talents'),
         get_string('attendance_status', 'local_web3talents'),
-        get_string('participation_score', 'local_web3talents'),
-        get_string('notes', 'local_web3talents'),
+        get_string('attendance_notes', 'local_web3talents'),
+        'Zoom time / record source',
     ];
     foreach ($students as $student) {
         $record = $attendance[(int)$student->id] ?? null;
         $table->data[] = [
             fullname($student),
             s($student->email),
-            html_writer::select($statuses, "status[{$student->id}]", $record->status ?? participation_service::ATTENDANCE_ABSENT, false, ['class' => 'form-select']),
-            html_writer::select($scores, "participation[{$student->id}]", $record->participation ?? 0, false, ['class' => 'form-select']),
+            html_writer::select($record ? participation_service::attendance_statuses() : $statuses,
+                "status[{$student->id}]", $record->status ?? '', false, ['class' => 'form-select']),
             html_writer::empty_tag('input', ['name' => "notes[{$student->id}]", 'type' => 'text', 'class' => 'form-control', 'value' => $record->notes ?? '']),
+            (isset($zoomtotals[$student->id]) ? round($zoomtotals[$student->id] / 60, 1) . ' min' : 'No Zoom match')
+                . ($record ? ' / ' . s($record->source ?? 'manual') : ''),
         ];
     }
     echo html_writer::table($table);

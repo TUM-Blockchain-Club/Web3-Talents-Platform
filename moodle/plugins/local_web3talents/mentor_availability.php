@@ -17,6 +17,7 @@ require_once(__DIR__ . '/../../config.php');
 require_once($CFG->dirroot . '/local/web3talents/lib.php');
 
 use local_web3talents\local\participation_service;
+use local_web3talents\output\availability_responses;
 
 $course = participation_service::get_configured_course();
 require_login($course);
@@ -31,12 +32,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_sesskey();
     try {
         if ($action === 'saveavailability') {
-            $sessions = participation_service::get_sessions((int)$course->id);
-            $availability = required_param_array('availability', PARAM_ALPHA);
+            $sessions = participation_service::get_mentor_sessions((int)$course->id);
+            $availability = optional_param_array('availability', [], PARAM_ALPHA);
             $notes = optional_param_array('notes', [], PARAM_TEXT);
             $rows = [];
             foreach ($sessions as $session) {
                 $sessionid = (int)$session->id;
+                // A blank/unsubmitted row is not a tentative response. This also protects
+                // sessions added while a mentor has an older form open.
+                if (empty($availability[$sessionid])) {
+                    continue;
+                }
                 $rows[$sessionid] = [
                     'availability' => $availability[$sessionid] ?? participation_service::AVAILABILITY_TENTATIVE,
                     'notes' => $notes[$sessionid] ?? '',
@@ -50,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$sessions = participation_service::get_sessions((int)$course->id);
+$sessions = participation_service::get_mentor_sessions((int)$course->id);
 $mentors = participation_service::get_mentors($course);
 $statuses = participation_service::availability_statuses();
 
@@ -106,20 +112,12 @@ $table->head = [
 foreach ($sessions as $session) {
     $availability = participation_service::get_availability_by_user((int)$session->id);
     $own = $availability[(int)$USER->id] ?? null;
-    $responses = [];
-    foreach ($mentors as $mentor) {
-        $record = $availability[(int)$mentor->id] ?? null;
-        if (!$record) {
-            continue;
-        }
-        $responses[] = fullname($mentor) . ': ' . $statuses[$record->availability];
-    }
     $table->data[] = [
         format_string($session->name),
         userdate($session->sessiondate, get_string('strftimedatetimeshort')),
-        html_writer::select($statuses, "availability[{$session->id}]", $own->availability ?? participation_service::AVAILABILITY_TENTATIVE, false, ['class' => 'form-select']),
+        html_writer::select(['' => get_string('choose')] + $statuses, "availability[{$session->id}]", $own->availability ?? '', false, ['class' => 'form-select']),
         html_writer::empty_tag('input', ['name' => "notes[{$session->id}]", 'type' => 'text', 'class' => 'form-control', 'value' => $own->notes ?? '']),
-        $responses ? s(implode('; ', $responses)) : get_string('none'),
+        availability_responses::render($mentors, $availability),
     ];
 }
 

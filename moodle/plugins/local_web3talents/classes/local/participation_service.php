@@ -77,6 +77,8 @@ class participation_service {
     public static function upsert_session(int $courseid, string $name, int $sessiondate, string $notes, int $actorid): stdClass {
         global $DB;
 
+        mentor_room_access::require_admin($courseid, $actorid);
+
         $name = trim($name);
         if ($name === '') {
             throw new moodle_exception('error_session_name_required', 'local_web3talents');
@@ -149,6 +151,7 @@ class participation_service {
         global $DB;
 
         $session = $DB->get_record('local_w3t_session', ['id' => $sessionid], '*', MUST_EXIST);
+        mentor_room_access::require_admin((int)$session->courseid, $actorid);
         $name = trim($name);
         if ($name === '') {
             throw new moodle_exception('error_session_name_required', 'local_web3talents');
@@ -183,6 +186,20 @@ class participation_service {
         return $DB->get_records('local_w3t_session', ['courseid' => $courseid], 'sessiondate DESC, id DESC');
     }
 
+    /** Mentor scheduling excludes labelled lectures; retain custom/legacy presentation names. */
+    public static function is_lecture_session(stdClass $session): bool {
+        return (bool)preg_match('/\blectures?\b/i', $session->name);
+    }
+
+    /** Chronological mentor sessions, independent of the all-session attendance calendar. */
+    public static function get_mentor_sessions(int $courseid): array {
+        $sessions = array_filter(self::get_sessions($courseid),
+            static fn($session) => !self::is_lecture_session($session));
+        uasort($sessions, static fn($a, $b) => [(int)$a->sessiondate, (int)$a->id]
+            <=> [(int)$b->sessiondate, (int)$b->id]);
+        return $sessions;
+    }
+
     /**
      * Return one session.
      *
@@ -196,12 +213,12 @@ class participation_service {
     }
 
     /**
-     * Save attendance and participation for a student.
+     * Save attendance for an authorised student. The legacy score is read-only.
      *
      * @param int $sessionid Session id.
      * @param int $userid Student user id.
      * @param string $status Attendance status.
-     * @param int $participation Participation score, 0-5.
+     * @param int $participation Deprecated compatibility argument; ignored.
      * @param string $notes Notes.
      * @param int $actorid Marker user id.
      * @return stdClass
@@ -209,17 +226,22 @@ class participation_service {
     public static function save_attendance(int $sessionid, int $userid, string $status, int $participation, string $notes, int $actorid): stdClass {
         global $DB;
 
+        if (!isset(mentor_room_access::attendance_students($sessionid, $actorid)[$userid])) {
+            throw new moodle_exception('error_not_assigned_room', 'local_web3talents');
+        }
+
         if (!array_key_exists($status, self::attendance_statuses())) {
             throw new moodle_exception('error_invalid_attendance_status', 'local_web3talents');
         }
-        $participation = max(0, min(5, $participation));
         $now = time();
         $record = $DB->get_record('local_w3t_attendance', ['sessionid' => $sessionid, 'userid' => $userid]);
         $values = (object)[
             'sessionid' => $sessionid,
             'userid' => $userid,
             'status' => $status,
-            'participation' => $participation,
+            'source' => 'manual',
+            // Legacy column retained for history only; this workflow no longer scores it.
+            'participation' => $record ? (int)$record->participation : 0,
             'notes' => trim($notes),
             'markedby' => $actorid,
             'timemodified' => $now,
@@ -241,23 +263,24 @@ class participation_service {
      * Save attendance for a whole session in one transaction.
      *
      * @param int $sessionid Session id.
-     * @param array $rows Rows keyed by user id: ['status' => string, 'participation' => int, 'notes' => string].
+     * @param array $rows Rows keyed by user id: ['status' => string, 'notes' => string].
      * @param int $actorid Marker user id.
      */
     public static function save_attendance_bulk(int $sessionid, array $rows, int $actorid): void {
         global $DB;
 
         $statuses = self::attendance_statuses();
-        foreach ($rows as $row) {
+        $allowed = mentor_room_access::attendance_students($sessionid, $actorid);
+        foreach ($rows as $userid => $row) {
+            if (!isset($allowed[$userid])) {
+                throw new moodle_exception('error_not_assigned_room', 'local_web3talents');
+            }
             if (!array_key_exists($row['status'] ?? '', $statuses)) {
                 throw new moodle_exception('error_invalid_attendance_status', 'local_web3talents');
             }
-            $participation = (int)($row['participation'] ?? 0);
-            if ($participation < 0 || $participation > 5) {
-                throw new moodle_exception('error_invalid_participation_score', 'local_web3talents');
-            }
         }
 
+        $lock = zoom_attendance_service::session_lock($sessionid);
         $transaction = $DB->start_delegated_transaction();
         try {
             foreach ($rows as $userid => $row) {
@@ -273,6 +296,8 @@ class participation_service {
             $transaction->allow_commit();
         } catch (\Throwable $exception) {
             $transaction->rollback($exception);
+        } finally {
+            $lock->release();
         }
     }
 
@@ -395,17 +420,18 @@ class participation_service {
         global $DB;
 
         $context = context_course::instance($course->id);
-        $sql = "SELECT u.*
+        $sql = "SELECT DISTINCT u.*
                   FROM {user} u
                   JOIN {role_assignments} ra ON ra.userid = u.id
                   JOIN {role} r ON r.id = ra.roleid
                  WHERE ra.contextid = :contextid
-                   AND r.shortname = :roleshortname
+                   AND r.shortname IN (:legacyrole, :mentorrole)
                    AND u.deleted = 0
               ORDER BY u.lastname, u.firstname, u.id";
         $users = $DB->get_records_sql($sql, [
             'contextid' => $context->id,
-            'roleshortname' => 'editingteacher',
+            'legacyrole' => 'editingteacher',
+            'mentorrole' => 'web3tmentor',
         ]);
 
         return array_filter($users, fn($user) => is_enrolled($context, $user, '', true));

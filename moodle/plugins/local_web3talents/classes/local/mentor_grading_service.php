@@ -19,7 +19,23 @@ use stdClass;
  */
 class mentor_grading_service {
     public const MIN_GRADE = 0;
-    public const MAX_GRADE = 7;
+    public const MAX_GRADE = 6;
+
+    /** Validate without truncating fractions or coercing malformed POST values to zero. */
+    public static function normalise_grade($grade): ?float {
+        if ($grade === null) {
+            return null;
+        }
+        if ((!is_int($grade) && !is_float($grade) && !is_string($grade)) || !is_numeric($grade)) {
+            throw new moodle_exception('error_invalid_room_grade', 'local_web3talents');
+        }
+        $value = (float)$grade;
+        if (!is_finite($value) || $value < self::MIN_GRADE || $value > self::MAX_GRADE
+                || $value * 2 !== floor($value * 2)) {
+            throw new moodle_exception('error_invalid_room_grade', 'local_web3talents');
+        }
+        return $value;
+    }
 
     /**
      * Get room mentor assignments keyed by room id.
@@ -77,6 +93,10 @@ class mentor_grading_service {
         global $DB;
 
         $state = room_assignment_service::get_result_state($resultid);
+        room_mentor_service::validate_session($sessionid, (int)$state['result']->courseid);
+        if (!empty($state['result']->sessionid) && (int)$state['result']->sessionid !== $sessionid) {
+            throw new moodle_exception('room_mentor_wrong_session', 'local_web3talents');
+        }
         $course = $DB->get_record('course', ['id' => $state['result']->courseid], '*', MUST_EXIST);
         $availablementors = self::get_available_mentors($course, $sessionid);
         $assignments = self::get_assignments_by_room($sessionid, $resultid);
@@ -142,6 +162,10 @@ class mentor_grading_service {
         global $DB;
 
         $state = $state ?? room_assignment_service::get_result_state($resultid);
+        room_mentor_service::validate_session($sessionid, (int)$state['result']->courseid);
+        if (!empty($state['result']->sessionid) && (int)$state['result']->sessionid !== $sessionid) {
+            throw new moodle_exception('room_mentor_wrong_session', 'local_web3talents');
+        }
         if (!self::state_has_room($state, $roomid)) {
             throw new moodle_exception('error_room_missing', 'local_web3talents');
         }
@@ -202,7 +226,7 @@ class mentor_grading_service {
      * @param int $sessionid Session id.
      * @param int $resultid Room result id.
      * @param int $roomid Room id.
-     * @param array $rows Grades keyed by student user id: ['grade' => int|null, 'notes' => string].
+     * @param array $rows Grades keyed by student user id: ['grade' => float|null, 'notes' => string].
      * @param int $gradedby Actor id.
      * @param array|null $state Preloaded result state, or null to load it.
      */
@@ -216,15 +240,13 @@ class mentor_grading_service {
     ): void {
         global $DB;
 
-        $state = $state ?? room_assignment_service::get_result_state($resultid);
+        mentor_room_access::require_grade_room($sessionid, $resultid, $roomid, $gradedby);
+        $state = room_assignment_service::get_result_state($resultid);
         foreach ($rows as $userid => $row) {
             if (!self::room_has_student($state, $roomid, (int)$userid)) {
                 throw new moodle_exception('error_grade_student_not_in_room', 'local_web3talents');
             }
-            $grade = $row['grade'] ?? null;
-            if ($grade !== null && ((int)$grade < self::MIN_GRADE || (int)$grade > self::MAX_GRADE)) {
-                throw new moodle_exception('error_invalid_room_grade', 'local_web3talents');
-            }
+            $rows[$userid]['grade'] = self::normalise_grade($row['grade'] ?? null);
         }
 
         $transaction = $DB->start_delegated_transaction();
@@ -235,7 +257,7 @@ class mentor_grading_service {
                     $resultid,
                     $roomid,
                     (int)$userid,
-                    isset($row['grade']) ? (int)$row['grade'] : null,
+                    $row['grade'],
                     (string)($row['notes'] ?? ''),
                     $gradedby,
                     $state
@@ -247,6 +269,52 @@ class mentor_grading_service {
         }
     }
 
+    /** Save one room's grades and attendance together, retaining unchanged Zoom records and attendance notes. */
+    public static function save_grades_and_attendance(int $sessionid, int $resultid, int $roomid,
+            array $grades, array $statuses, int $actorid): void {
+        global $DB;
+        mentor_room_access::require_grade_room($sessionid, $resultid, $roomid, $actorid);
+        $session = participation_service::get_session($sessionid);
+        $context = \context_course::instance($session->courseid);
+        require_capability('local/web3talents:gradeassignedroom', $context, $actorid);
+        $state = room_assignment_service::get_result_state($resultid);
+        $allowed = [];
+        if ($statuses) {
+            require_capability('local/web3talents:manageparticipation', $context, $actorid);
+            $allowed = mentor_room_access::attendance_students($sessionid, $actorid);
+        }
+        foreach ($statuses as $userid => $status) {
+            if (!self::room_has_student($state, $roomid, (int)$userid) || !isset($allowed[$userid])) {
+                throw new moodle_exception('error_not_assigned_room', 'local_web3talents');
+            }
+            if ($status !== '' && !array_key_exists($status, participation_service::attendance_statuses())) {
+                throw new moodle_exception('error_invalid_attendance_status', 'local_web3talents');
+            }
+        }
+        // Validate scores before opening the transaction, so invalid requests cannot partially save.
+        foreach ($grades as $userid => $row) {
+            if (!self::room_has_student($state, $roomid, (int)$userid)) {
+                throw new moodle_exception('error_grade_student_not_in_room', 'local_web3talents');
+            }
+            $grades[$userid]['grade'] = self::normalise_grade($row['grade'] ?? null);
+        }
+        $lock = zoom_attendance_service::session_lock($sessionid);
+        $tx = $DB->start_delegated_transaction();
+        try {
+            self::save_grades_bulk($sessionid, $resultid, $roomid, $grades, $actorid);
+            $existing = participation_service::get_attendance_by_user($sessionid);
+            foreach ($statuses as $userid => $status) {
+                $old = $existing[$userid] ?? null;
+                // Unrecorded is not absent. Saving unchanged attendance must not override Zoom.
+                if ($status === '' || ($old && $old->status === $status)) { continue; }
+                participation_service::save_attendance($sessionid, (int)$userid, $status, 0,
+                    (string)($old->notes ?? ''), $actorid);
+            }
+            $tx->allow_commit();
+        } catch (\Throwable $e) { $tx->rollback($e); }
+        finally { $lock->release(); }
+    }
+
     /**
      * Save or clear one student presentation grade.
      *
@@ -254,7 +322,7 @@ class mentor_grading_service {
      * @param int $resultid Room result id.
      * @param int $roomid Room id.
      * @param int $userid Student user id.
-     * @param int|null $grade Grade 0-7, or null to clear.
+     * @param float|null $grade Grade 0-6 in half-point increments, or null to clear.
      * @param string $notes Notes.
      * @param int $gradedby Actor id.
      * @param array|null $state Preloaded result state, or null to load it.
@@ -264,14 +332,15 @@ class mentor_grading_service {
         int $resultid,
         int $roomid,
         int $userid,
-        ?int $grade,
+        ?float $grade,
         string $notes,
         int $gradedby,
         ?array $state = null
     ): void {
         global $DB;
 
-        $state = $state ?? room_assignment_service::get_result_state($resultid);
+        mentor_room_access::require_grade_room($sessionid, $resultid, $roomid, $gradedby);
+        $state = room_assignment_service::get_result_state($resultid);
         if (!self::room_has_student($state, $roomid, $userid)) {
             throw new moodle_exception('error_grade_student_not_in_room', 'local_web3talents');
         }
@@ -289,9 +358,7 @@ class mentor_grading_service {
             return;
         }
 
-        if ($grade < self::MIN_GRADE || $grade > self::MAX_GRADE) {
-            throw new moodle_exception('error_invalid_room_grade', 'local_web3talents');
-        }
+        $grade = self::normalise_grade($grade);
 
         $now = time();
         $record = (object)[
@@ -344,7 +411,8 @@ class mentor_grading_service {
 
         return array_values(array_filter($mentors, function(stdClass $mentor) use ($availability): bool {
             $record = $availability[(int)$mentor->id] ?? null;
-            return $record && $record->availability === participation_service::AVAILABILITY_AVAILABLE;
+            return empty($mentor->suspended) && $record
+                && $record->availability === participation_service::AVAILABILITY_AVAILABLE;
         }));
     }
 

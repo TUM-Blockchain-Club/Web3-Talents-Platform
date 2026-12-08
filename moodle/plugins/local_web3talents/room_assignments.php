@@ -19,6 +19,8 @@ require_once($CFG->dirroot . '/local/web3talents/lib.php');
 
 use local_web3talents\local\room_assignment_service;
 use local_web3talents\local\topic_round_service;
+use local_web3talents\local\room_mentor_service;
+use local_web3talents\local\mentor_grading_service;
 
 admin_externalpage_setup('local_web3talents_room_assignments');
 
@@ -74,10 +76,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, ['downloadzoomcsv'
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_sesskey();
     try {
+        if ($action === 'autoassignmentors') {
+            $resultid = required_param('resultid', PARAM_INT);
+            $roundid = required_param('roundid', PARAM_INT);
+            $counts = room_mentor_service::fill_available((int)$course->id, $resultid, $roundid, (int)$USER->id);
+            redirect(new moodle_url($url, ['roundid' => $roundid]),
+                get_string('mentor_rooms_auto_assigned', 'local_web3talents', $counts), null,
+                \core\output\notification::NOTIFY_SUCCESS);
+        }
+
         if ($action === 'generate') {
             require_capability('local/web3talents:managerooms', $coursecontext);
             $roundid = required_param('roundid', PARAM_INT);
             $roomcount = max(1, required_param('roomcount', PARAM_INT));
+            $sessionid = required_param('sessionid', PARAM_INT);
+            room_mentor_service::validate_session($sessionid, (int)$course->id);
             $confirmdiscard = optional_param('confirmdiscardgrades', 0, PARAM_BOOL);
             if (!$DB->record_exists('local_w3t_round', ['id' => $roundid, 'courseid' => $course->id])) {
                 throw new moodle_exception('error_unknown_topic_round', 'local_web3talents');
@@ -94,6 +107,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'action' => 'generate',
                         'roundid' => $roundid,
                         'roomcount' => $roomcount,
+                        'sessionid' => $sessionid,
                         'confirmdiscardgrades' => 1,
                         'sesskey' => sesskey(),
                     ]),
@@ -115,7 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             }
 
-            room_assignment_service::generate($roundid, $roomcount, (int)$USER->id, (bool)$confirmdiscard);
+            room_mentor_service::generate($roundid, $roomcount, $sessionid, (int)$USER->id, (bool)$confirmdiscard);
             redirect(new moodle_url($url, ['roundid' => $roundid]), get_string('rooms_generated', 'local_web3talents'), null, \core\output\notification::NOTIFY_SUCCESS);
         }
 
@@ -229,6 +243,15 @@ if ($pastoptions) {
 $groups = $DB->get_records('local_w3t_pgroup', ['partnersetid' => $selectedround->partnersetid]);
 $topics = $DB->get_records('local_w3t_topic', ['roundid' => $selectedround->id]);
 $recommendedroomcount = max(1, (int)ceil(count($groups) / max(1, count($topics))));
+$existingresult = room_assignment_service::get_latest_result((int)$selectedround->id);
+$selectedsessionid = room_mentor_service::default_session_id((int)$course->id,
+    $existingresult ?: (object)['courseid' => $course->id, 'roundid' => $selectedround->id, 'sessionid' => 0]);
+$sessionoptions = [];
+foreach (\local_web3talents\local\participation_service::get_mentor_sessions((int)$course->id) as $session) {
+    $available = count(mentor_grading_service::get_available_mentors($course, (int)$session->id));
+    $sessionoptions[$session->id] = $session->name . ' · ' . userdate($session->sessiondate)
+        . ' · ' . get_string('room_mentors_available_count', 'local_web3talents', $available);
+}
 
 echo $OUTPUT->box_start('generalbox mb-4');
 echo $OUTPUT->heading(get_string('generate_rooms', 'local_web3talents'), 3);
@@ -236,6 +259,10 @@ echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(f
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'generate']);
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'roundid', 'value' => $selectedround->id]);
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+echo html_writer::label(get_string('room_mentor_presentation_session', 'local_web3talents'), 'mentor-sessionid');
+echo html_writer::select($sessionoptions, 'sessionid', $selectedsessionid,
+    ['' => get_string('choosedots')], ['id' => 'mentor-sessionid', 'class' => 'form-select mb-2', 'required' => 'required']);
+echo html_writer::tag('p', get_string('room_mentor_generation_help', 'local_web3talents'), ['class' => 'form-text']);
 echo html_writer::label(get_string('room_count', 'local_web3talents'), 'roomcount');
 echo html_writer::empty_tag('input', ['id' => 'roomcount', 'name' => 'roomcount', 'type' => 'number', 'min' => 1, 'class' => 'form-control mb-2', 'value' => $recommendedroomcount]);
 echo html_writer::tag('button', get_string('generate_rooms', 'local_web3talents'), ['type' => 'submit', 'class' => 'btn btn-primary']);

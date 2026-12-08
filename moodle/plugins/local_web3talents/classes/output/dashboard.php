@@ -46,13 +46,12 @@ class dashboard implements renderable, templatable {
         global $DB;
 
         $enabled = (bool)get_config('local_web3talents', 'enabled');
-        $shortname = get_config('local_web3talents', 'fundamentals_course_shortname') ?: 'W3T-FUNDAMENTALS-DEV';
+        $shortname = get_config('local_web3talents', 'fundamentals_course_shortname') ?: 'Blockchain Fundamentals 1';
         $course = $DB->get_record('course', ['shortname' => $shortname], 'id, fullname, shortname, category');
 
         $weeklylinks = [
             $this->link('/local/web3talents/topic_rounds.php', 'dashboard_topics_title', 'dashboard_topics_help'),
             $this->link('/local/web3talents/room_assignments.php', 'dashboard_rooms_title', 'dashboard_rooms_help'),
-            $this->link('/local/web3talents/participation.php', 'dashboard_attendance_title', 'dashboard_attendance_help'),
         ];
         foreach ($weeklylinks as $index => &$link) {
             $link['step'] = $index + 1;
@@ -60,6 +59,7 @@ class dashboard implements renderable, templatable {
         unset($link);
 
         $setuplinks = [
+            $this->link('/local/web3talents/add_participant.php', 'direct_add_participant', 'direct_intro'),
             $this->link('/local/web3talents/applicants.php', 'applicants', 'dashboard_applicants_help'),
         ];
         $advancedlinks = [
@@ -79,8 +79,27 @@ class dashboard implements renderable, templatable {
                 'dashboard_category_help', ['categoryid' => $course->category]);
         }
 
+        $setup = $course ? \local_web3talents\local\participant_setup_service::overview() : null;
+        $setupcards = [];
+        if ($setup) {
+            foreach (['activated', 'pending'] as $key) {
+                $setupcards[] = $this->link('/local/web3talents/participant_setup.php', 'setup_' . $key,
+                    '', ['status' => $key]) + ['count' => $setup[$key]];
+            }
+        }
+
         return [
             'enabled' => $enabled,
+            'setupcards' => $setupcards,
+            'addparticipanturl' => (new \moodle_url('/local/web3talents/add_participant.php'))->out(false),
+            'manageparticipantsurl' => (new \moodle_url('/local/web3talents/participant_setup.php'))->out(false),
+            'progressurl' => (new \moodle_url('/local/web3talents/participant_progress.php'))->out(false),
+            'setuptotal' => $setup['total'] ?? 0,
+            'setuplastactivation' => !empty($setup['lastactivation'])
+                ? userdate($setup['lastactivation'], get_string('strftimedatetimeshort', 'langconfig'))
+                : get_string('setup_no_activations', 'local_web3talents'),
+            'setupcheckedat' => userdate(time(), get_string('strftimedatetimeshort', 'langconfig')),
+            'setuptimezone' => \core_date::get_user_timezone(),
             'status' => get_string($enabled ? 'dashboard_status_enabled' : 'dashboard_status_disabled', 'local_web3talents'),
             'coursefound' => (bool)$course,
             'coursename' => $course ? format_string($course->fullname) : '',
