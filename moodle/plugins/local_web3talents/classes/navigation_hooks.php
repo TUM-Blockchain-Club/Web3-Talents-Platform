@@ -7,6 +7,29 @@ defined('MOODLE_INTERNAL') || die();
 
 /** Capability-aware navigation for everyday cohort administration. */
 final class navigation_hooks {
+    /** Keep the technical admin tabs collapsed across the cohort workspace, not Moodle settings. */
+    public static function simplify_admin_tabs(\core\hook\output\before_http_headers $hook): void {
+        global $CFG, $PAGE;
+
+        $workspacepath = (new \moodle_url('/local/web3talents/'))->get_path();
+        if (!isloggedin() || isguestuser() || !str_starts_with($PAGE->url->get_path(), $workspacepath)) {
+            return;
+        }
+        require_once($CFG->dirroot . '/local/web3talents/lib.php');
+        if (!has_capability('local/web3talents:manage', local_web3talents_admin_context())) {
+            return;
+        }
+        // Only the site-administration view has this node. Leave course/student/mentor tabs intact.
+        $secondarynav = $PAGE->secondarynav;
+        if ($secondarynav->get('modules')) {
+            foreach (iterator_to_array($secondarynav->children) as $node) {
+                if ($node->key !== 'modules') {
+                    $secondarynav->children->remove($node->key, $node->type);
+                }
+            }
+        }
+    }
+
     public static function extend_primary(\core\hook\navigation\primary_extend $hook): void {
         global $CFG, $PAGE;
 
@@ -45,6 +68,7 @@ final class navigation_hooks {
             'index.php', 'applicants.php', 'application_import.php', 'application_review.php',
             'course_state.php', 'topic_rounds.php', 'room_assignments.php', 'participation.php',
             'mentor_availability.php', 'mentor_grading.php',
+            'add_participant.php', 'participant_setup.php', 'participant_progress.php',
         ];
         foreach ($managementpages as $page) {
             if ($PAGE->url->compare(new \moodle_url('/local/web3talents/' . $page), URL_MATCH_BASE)) {

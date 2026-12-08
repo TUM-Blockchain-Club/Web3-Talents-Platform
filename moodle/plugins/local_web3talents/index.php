@@ -27,17 +27,6 @@ $PAGE->set_context($context);
 $PAGE->set_title(get_string('admin_dashboard', 'local_web3talents'));
 $PAGE->set_heading(get_string('admin_dashboard', 'local_web3talents'));
 
-// Keep this task-focused dashboard uncluttered. Only trim the secondary view:
-// the underlying administration tree and its permission checks remain intact.
-$secondarynav = $PAGE->secondarynav;
-if ($secondarynav->get('modules')) {
-    foreach (iterator_to_array($secondarynav->children) as $node) {
-        if ($node->key !== 'modules') {
-            $secondarynav->children->remove($node->key, $node->type);
-        }
-    }
-}
-
 $dashboard = new \local_web3talents\output\dashboard();
 
 echo $OUTPUT->header();

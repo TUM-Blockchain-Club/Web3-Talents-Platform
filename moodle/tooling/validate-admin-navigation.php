@@ -1,5 +1,5 @@
 <?php
-/** Check dashboard-only navigation trimming against real Moodle in isolated CI. */
+/** Check workspace navigation and dashboard ordering against real Moodle in isolated CI. */
 define('CLI_SCRIPT', true);
 require('/var/www/html/config.php');
 if ($CFG->dbname !== 'reviewtest' || empty($CFG->noemailever) || getenv('W3T_SECURITY_TEST') !== '1') {
@@ -12,28 +12,49 @@ function navigation_check(bool $ok, string $label): void {
 \core\session\manager::set_user(get_admin());
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_GET = [];
+$mode = ltrim($argv[1] ?? '--dashboard', '-');
+$pages = ['dashboard' => 'index.php', 'add-participant' => 'add_participant.php',
+    'participants' => 'participant_setup.php', 'topics' => 'topic_rounds.php',
+    'rooms' => 'room_assignments.php', 'applicants' => 'applicants.php',
+    'progress' => 'participant_progress.php'];
 if (in_array('--settings', $argv, true)) {
     require_once($CFG->libdir . '/adminlib.php');
     admin_externalpage_setup('local_web3talents');
     $PAGE->set_context(context_system::instance());
     $PAGE->set_url(new moodle_url('/admin/settings.php', ['section' => 'local_web3talents_settings']));
-    navigation_check($PAGE->secondarynav->children->count() > 1,
-        'Other administration pages retain their full navigation');
 } else {
+    if (!isset($pages[$mode])) { throw new RuntimeException('Unknown test mode'); }
     ob_start();
-    try { require($CFG->dirroot . '/local/web3talents/index.php'); }
+    try { require($CFG->dirroot . '/local/web3talents/' . $pages[$mode]); }
     finally { $html = ob_get_clean(); }
+}
+// CLI's renderer does not dispatch browser output hooks; exercise the real registered hook manager explicitly.
+$beforekeys = $PAGE->secondarynav->get_children_key_list();
+$hook = new \core\hook\output\before_http_headers($OUTPUT);
+\core\di::get(\core\hook\manager::class)->dispatch($hook);
+if ($mode === 'settings' || $mode === 'progress') {
+    navigation_check($PAGE->secondarynav->get_children_key_list() === $beforekeys && count($beforekeys) > 1,
+        'Advanced settings and course navigation are not stripped: ' . $mode);
+} else {
     navigation_check($PAGE->secondarynav->children->count() === 1 && (bool)$PAGE->secondarynav->get('modules'),
-        'Dashboard has exactly one top tab: Plugins');
+        'Workspace page has exactly one top tab (Plugins): ' . $mode);
     $plugins = $PAGE->secondarynav->get('modules');
     navigation_check($plugins->action instanceof moodle_url
         && str_contains($plugins->action->out(false), '/admin/search.php#linkmodules'),
         'Plugins retains its working settings destination');
+}
+if ($mode === 'dashboard') {
     navigation_check(str_contains($html, '/local/web3talents/add_participant.php')
         && str_contains($html, '/local/web3talents/room_assignments.php'),
         'Dashboard cohort tools still render');
+    $steps = strpos($html, 'id="w3t-weekly-title"');
+    $setup = strpos($html, 'id="w3t-setup-title"');
+    navigation_check($steps !== false && $setup !== false && $steps < $setup,
+        'Weekly steps render before participant account setup');
 }
-$root = $PAGE->settingsnav->find('root', navigation_node::TYPE_SITE_ADMIN);
-navigation_check($root && $root->get('users') && $root->get('courses') && $root->get('server'),
-    'Underlying Users, Courses and Server settings remain accessible');
+if ($mode !== 'progress') {
+    $root = $PAGE->settingsnav->find('root', navigation_node::TYPE_SITE_ADMIN);
+    navigation_check($root && $root->get('users') && $root->get('courses') && $root->get('server'),
+        'Underlying Users, Courses and Server settings remain accessible');
+}
 echo "No participant data changed; no emails sent.\n";

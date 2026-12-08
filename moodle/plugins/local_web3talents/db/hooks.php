@@ -5,6 +5,10 @@ defined('MOODLE_INTERNAL') || die();
 
 $callbacks = [
     [
+        'hook' => \core\hook\output\before_http_headers::class,
+        'callback' => [\local_web3talents\navigation_hooks::class, 'simplify_admin_tabs'],
+    ],
+    [
         'hook' => \core\hook\after_config::class,
         'callback' => [\local_web3talents\local\scoped_reset_expiry::class, 'after_config'],
     ],

@@ -21,6 +21,21 @@
     {{/enabled}}
 
     {{#coursefound}}
+    <section class="w3t-admin-weekly" aria-labelledby="w3t-weekly-title">
+        <h3 id="w3t-weekly-title">{{#str}}dashboard_weekly_title, local_web3talents{{/str}}</h3>
+        <p class="text-muted">{{#str}}dashboard_weekly_help, local_web3talents{{/str}}</p>
+        <ol class="row list-unstyled g-3 mb-4">
+            {{#weeklylinks}}
+            <li class="w3t-admin-step col-12 col-lg-4">
+                <div class="card h-100"><div class="card-body">
+                <p class="text-muted small mb-2">{{#str}}dashboard_step, local_web3talents{{/str}} {{step}}</p>
+                <h4 class="h5"><a href="{{url}}">{{label}} <span aria-hidden="true">→</span></a></h4>
+                <p class="mb-0">{{description}}</p>
+                </div></div>
+            </li>
+            {{/weeklylinks}}
+        </ol>
+    </section>
     <section class="mb-4" aria-labelledby="w3t-setup-title">
         <h3 id="w3t-setup-title">{{#str}}setup_title, local_web3talents{{/str}}</h3>
         <a class="btn btn-primary mb-3" href="{{addparticipanturl}}">{{#str}}direct_add_participant, local_web3talents{{/str}}</a>
@@ -39,21 +54,6 @@
         </div>
         <p class="small mb-1">{{#str}}setup_total, local_web3talents{{/str}}: {{setuptotal}} · {{#str}}setup_last_activation, local_web3talents{{/str}}: {{setuplastactivation}}</p>
         <p class="small text-muted">{{#str}}setup_checked_at, local_web3talents{{/str}}: {{setupcheckedat}} ({{setuptimezone}}). {{#str}}setup_refresh, local_web3talents{{/str}}</p>
-    </section>
-    <section class="w3t-admin-weekly" aria-labelledby="w3t-weekly-title">
-        <h3 id="w3t-weekly-title">{{#str}}dashboard_weekly_title, local_web3talents{{/str}}</h3>
-        <p class="text-muted">{{#str}}dashboard_weekly_help, local_web3talents{{/str}}</p>
-        <ol class="row list-unstyled g-3 mb-4">
-            {{#weeklylinks}}
-            <li class="w3t-admin-step col-12 col-lg-4">
-                <div class="card h-100"><div class="card-body">
-                <p class="text-muted small mb-2">{{#str}}dashboard_step, local_web3talents{{/str}} {{step}}</p>
-                <h4 class="h5"><a href="{{url}}">{{label}} <span aria-hidden="true">→</span></a></h4>
-                <p class="mb-0">{{description}}</p>
-                </div></div>
-            </li>
-            {{/weeklylinks}}
-        </ol>
     </section>
     {{/coursefound}}
 
