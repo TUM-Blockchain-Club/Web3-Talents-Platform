@@ -1,5 +1,5 @@
 <?php
-/** Check dashboard-only navigation trimming against real Moodle in isolated CI. */
+/** Check workspace navigation and dashboard ordering against real Moodle in isolated CI. */
 define('CLI_SCRIPT', true);
 require('/var/www/html/config.php');
 if ($CFG->dbname !== 'reviewtest' || empty($CFG->noemailever) || getenv('W3T_SECURITY_TEST') !== '1') {
@@ -9,31 +9,79 @@ function navigation_check(bool $ok, string $label): void {
     if (!$ok) { throw new RuntimeException('FAIL: ' . $label); }
     echo 'PASS: ' . $label . PHP_EOL;
 }
+$completed = false;
+register_shutdown_function(function() use (&$completed): void {
+    if (!$completed) { error_log('Navigation assertions did not complete'); exit(1); }
+});
+$fixturetx = $DB->start_delegated_transaction();
+$rollback = new RuntimeException('Navigation fixtures rollback');
+try {
 \core\session\manager::set_user(get_admin());
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_GET = [];
-if (in_array('--settings', $argv, true)) {
+$mode = ltrim($argv[1] ?? '--dashboard', '-');
+$pages = ['dashboard' => 'index.php', 'add-participant' => 'add_participant.php',
+    'participants' => 'participant_setup.php', 'topics' => 'topic_rounds.php',
+    'rooms' => 'room_assignments.php', 'applicants' => 'applicants.php',
+    'progress' => 'participant_progress.php'];
+if ($mode === 'rooms') {
+    $fixturecourse = \local_web3talents\local\participation_service::get_configured_course();
+    $times = ['timecreated' => time(), 'timemodified' => time()];
+    $psetid = $DB->insert_record('local_w3t_pset', $times + ['courseid' => $fixturecourse->id, 'name' => 'Navigation fixture']);
+    $roundid = $DB->insert_record('local_w3t_round', $times + ['courseid' => $fixturecourse->id,
+        'partnersetid' => $psetid, 'name' => 'Navigation fixture', 'status' => 'finalized',
+        'opentime' => time() - 7200, 'closetime' => time() - 3600]);
+    $resultid = $DB->insert_record('local_w3t_room_result', $times + ['courseid' => $fixturecourse->id,
+        'roundid' => $roundid, 'roomcount' => 1, 'generatedby' => get_admin()->id]);
+    $DB->insert_record('local_w3t_room', ['resultid' => $resultid, 'roomname' => 'Room1']);
+}
+if ($mode === 'course') {
+    $course = \local_web3talents\local\participation_service::get_configured_course();
+    $PAGE->set_course($course);
+    $PAGE->set_context(context_course::instance($course->id));
+    $PAGE->set_url(new moodle_url('/course/view.php', ['id' => $course->id]));
+} else if ($mode === 'settings') {
     require_once($CFG->libdir . '/adminlib.php');
     admin_externalpage_setup('local_web3talents');
     $PAGE->set_context(context_system::instance());
     $PAGE->set_url(new moodle_url('/admin/settings.php', ['section' => 'local_web3talents_settings']));
-    navigation_check($PAGE->secondarynav->children->count() > 1,
-        'Other administration pages retain their full navigation');
 } else {
+    if (!isset($pages[$mode])) { throw new RuntimeException('Unknown test mode'); }
     ob_start();
-    try { require($CFG->dirroot . '/local/web3talents/index.php'); }
+    try { require($CFG->dirroot . '/local/web3talents/' . $pages[$mode]); }
     finally { $html = ob_get_clean(); }
+}
+// CLI's renderer does not dispatch browser output hooks; exercise the real registered hook manager explicitly.
+$beforekeys = $PAGE->secondarynav->get_children_key_list();
+$hook = new \core\hook\output\before_http_headers($OUTPUT);
+\core\di::get(\core\hook\manager::class)->dispatch($hook);
+if ($mode === 'settings' || $mode === 'course') {
+    navigation_check($PAGE->secondarynav->get_children_key_list() === $beforekeys && count($beforekeys) > 1,
+        'Advanced settings and course navigation are not stripped: ' . $mode);
+} else {
     navigation_check($PAGE->secondarynav->children->count() === 1 && (bool)$PAGE->secondarynav->get('modules'),
-        'Dashboard has exactly one top tab: Plugins');
+        'Workspace page has exactly one top tab (Plugins): ' . $mode);
     $plugins = $PAGE->secondarynav->get('modules');
     navigation_check($plugins->action instanceof moodle_url
         && str_contains($plugins->action->out(false), '/admin/search.php#linkmodules'),
         'Plugins retains its working settings destination');
+}
+if ($mode === 'dashboard') {
     navigation_check(str_contains($html, '/local/web3talents/add_participant.php')
         && str_contains($html, '/local/web3talents/room_assignments.php'),
         'Dashboard cohort tools still render');
+    $steps = strpos($html, 'id="w3t-weekly-title"');
+    $setup = strpos($html, 'id="w3t-setup-title"');
+    navigation_check($steps !== false && $setup !== false && $steps < $setup,
+        'Weekly steps render before participant account setup');
 }
-$root = $PAGE->settingsnav->find('root', navigation_node::TYPE_SITE_ADMIN);
-navigation_check($root && $root->get('users') && $root->get('courses') && $root->get('server'),
-    'Underlying Users, Courses and Server settings remain accessible');
+if ($mode !== 'progress' && $mode !== 'course') {
+    $root = $PAGE->settingsnav->find('root', navigation_node::TYPE_SITE_ADMIN);
+    navigation_check($root && $root->get('users') && $root->get('courses') && $root->get('server'),
+        'Underlying Users, Courses and Server settings remain accessible');
+}
 echo "No participant data changed; no emails sent.\n";
+$completed = true;
+} finally {
+    try { $fixturetx->rollback($rollback); } catch (RuntimeException $e) { if ($e !== $rollback) { throw $e; } }
+}
