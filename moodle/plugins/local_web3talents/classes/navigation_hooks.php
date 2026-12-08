@@ -7,25 +7,48 @@ defined('MOODLE_INTERNAL') || die();
 
 /** Capability-aware navigation for everyday cohort administration. */
 final class navigation_hooks {
+    private static function management_pages(): array {
+        return [
+            'index.php', 'applicants.php', 'application_import.php', 'application_review.php',
+            'course_state.php', 'topic_rounds.php', 'room_assignments.php', 'participation.php',
+            'mentor_availability.php', 'mentor_grading.php', 'mentor_rooms.php',
+            'add_participant.php', 'participant_setup.php', 'participant_progress.php',
+            'team_drafts.php', 'zoom_attendance.php', 'zoom_attendance_settings.php',
+        ];
+    }
+
+    private static function is_management_page(): bool {
+        global $PAGE;
+        foreach (self::management_pages() as $page) {
+            if ($PAGE->url->compare(new \moodle_url('/local/web3talents/' . $page), URL_MATCH_BASE)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Keep the technical admin tabs collapsed across the cohort workspace, not Moodle settings. */
     public static function simplify_admin_tabs(\core\hook\output\before_http_headers $hook): void {
         global $CFG, $PAGE;
 
-        $workspacepath = (new \moodle_url('/local/web3talents/'))->get_path();
-        if (!isloggedin() || isguestuser() || !str_starts_with($PAGE->url->get_path(), $workspacepath)) {
+        if (!isloggedin() || isguestuser() || !self::is_management_page()) {
             return;
         }
         require_once($CFG->dirroot . '/local/web3talents/lib.php');
         if (!has_capability('local/web3talents:manage', local_web3talents_admin_context())) {
             return;
         }
-        // Only the site-administration view has this node. Leave course/student/mentor tabs intact.
+        // Some admin tools use a course context. Give admins the same compact navigation there.
+        // Normal course pages and users without management capability are unaffected.
         $secondarynav = $PAGE->secondarynav;
-        if ($secondarynav->get('modules')) {
-            foreach (iterator_to_array($secondarynav->children) as $node) {
-                if ($node->key !== 'modules') {
-                    $secondarynav->children->remove($node->key, $node->type);
-                }
+        if (!$secondarynav->get('modules')) {
+            $secondarynav->add(get_string('plugins', 'admin'),
+                new \moodle_url('/admin/search.php', [], 'linkmodules'),
+                \navigation_node::TYPE_SETTING, null, 'modules')->make_active();
+        }
+        foreach (iterator_to_array($secondarynav->children) as $node) {
+            if ($node->key !== 'modules') {
+                $secondarynav->children->remove($node->key, $node->type);
             }
         }
     }
@@ -64,17 +87,8 @@ final class navigation_hooks {
         }
 
         // These management screens otherwise highlight Moodle's technical settings tab.
-        $managementpages = [
-            'index.php', 'applicants.php', 'application_import.php', 'application_review.php',
-            'course_state.php', 'topic_rounds.php', 'room_assignments.php', 'participation.php',
-            'mentor_availability.php', 'mentor_grading.php',
-            'add_participant.php', 'participant_setup.php', 'participant_progress.php',
-        ];
-        foreach ($managementpages as $page) {
-            if ($PAGE->url->compare(new \moodle_url('/local/web3talents/' . $page), URL_MATCH_BASE)) {
-                $PAGE->set_primary_active_tab('local_web3talents_admin');
-                break;
-            }
+        if (self::is_management_page()) {
+            $PAGE->set_primary_active_tab('local_web3talents_admin');
         }
     }
 }

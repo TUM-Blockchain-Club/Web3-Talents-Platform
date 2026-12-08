@@ -17,7 +17,12 @@ $pages = ['dashboard' => 'index.php', 'add-participant' => 'add_participant.php'
     'participants' => 'participant_setup.php', 'topics' => 'topic_rounds.php',
     'rooms' => 'room_assignments.php', 'applicants' => 'applicants.php',
     'progress' => 'participant_progress.php'];
-if (in_array('--settings', $argv, true)) {
+if ($mode === 'course') {
+    $course = \local_web3talents\local\participation_service::get_configured_course();
+    $PAGE->set_course($course);
+    $PAGE->set_context(context_course::instance($course->id));
+    $PAGE->set_url(new moodle_url('/course/view.php', ['id' => $course->id]));
+} else if ($mode === 'settings') {
     require_once($CFG->libdir . '/adminlib.php');
     admin_externalpage_setup('local_web3talents');
     $PAGE->set_context(context_system::instance());
@@ -32,7 +37,7 @@ if (in_array('--settings', $argv, true)) {
 $beforekeys = $PAGE->secondarynav->get_children_key_list();
 $hook = new \core\hook\output\before_http_headers($OUTPUT);
 \core\di::get(\core\hook\manager::class)->dispatch($hook);
-if ($mode === 'settings' || $mode === 'progress') {
+if ($mode === 'settings' || $mode === 'course') {
     navigation_check($PAGE->secondarynav->get_children_key_list() === $beforekeys && count($beforekeys) > 1,
         'Advanced settings and course navigation are not stripped: ' . $mode);
 } else {
@@ -52,7 +57,7 @@ if ($mode === 'dashboard') {
     navigation_check($steps !== false && $setup !== false && $steps < $setup,
         'Weekly steps render before participant account setup');
 }
-if ($mode !== 'progress') {
+if ($mode !== 'progress' && $mode !== 'course') {
     $root = $PAGE->settingsnav->find('root', navigation_node::TYPE_SITE_ADMIN);
     navigation_check($root && $root->get('users') && $root->get('courses') && $root->get('server'),
         'Underlying Users, Courses and Server settings remain accessible');
