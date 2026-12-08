@@ -34,10 +34,13 @@ if (!$canassign && !$cangrade) {
 $url = new moodle_url('/local/web3talents/mentor_grading.php');
 $action = optional_param('action', '', PARAM_ALPHAEXT);
 
-$sessions = participation_service::get_sessions((int)$course->id);
+$sessions = participation_service::get_mentor_sessions((int)$course->id);
 $result = room_assignment_service::get_latest_result_for_course((int)$course->id);
-$defaultsessionid = $result ? \local_web3talents\local\room_mentor_service::session_id($result) : 0;
-$defaultsessionid = $defaultsessionid ?: ($sessions ? (int)reset($sessions)->id : 0);
+$requestedresultid = optional_param('resultid', 0, PARAM_INT);
+if ($canassign && $requestedresultid) {
+    $result = $DB->get_record('local_w3t_room_result', ['id' => $requestedresultid, 'courseid' => $course->id]) ?: $result;
+}
+$defaultsessionid = \local_web3talents\local\room_mentor_service::default_session_id((int)$course->id, $result);
 $defaultresultid = $result ? (int)$result->id : 0;
 
 /**
@@ -139,6 +142,7 @@ $PAGE->set_url($url);
 $PAGE->set_context($coursecontext);
 $PAGE->set_title(get_string('mentor_grading', 'local_web3talents'));
 $PAGE->set_heading(get_string('mentor_grading', 'local_web3talents'));
+$PAGE->requires->js(new moodle_url('/local/web3talents/mentor_grading.js'));
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('mentor_grading', 'local_web3talents'));
@@ -173,7 +177,7 @@ if ($unknownresult) {
     echo $OUTPUT->notification(get_string('error_unknown_room_result', 'local_web3talents'), \core\output\notification::NOTIFY_WARNING);
 }
 
-if (!$sessions) {
+if (!$sessions || !$sessionid) {
     echo $OUTPUT->notification(get_string('no_sessions', 'local_web3talents'), \core\output\notification::NOTIFY_INFO);
     echo $OUTPUT->footer();
     exit;
@@ -217,6 +221,8 @@ foreach ($mentors as $mentor) {
 if ($canassign) {
     echo $OUTPUT->box_start('generalbox mb-4');
     echo $OUTPUT->heading(get_string('mentor_room_assignments_admin', 'local_web3talents'), 3);
+    echo html_writer::tag('p', s($sessions[$sessionid]->name) . ' · ' . userdate($sessions[$sessionid]->sessiondate),
+        ['class' => 'fw-bold']);
     echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false), 'class' => 'mb-3']);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'autoassign']);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sessionid', 'value' => $sessionid]);

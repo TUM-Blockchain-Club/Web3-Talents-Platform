@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_sesskey();
     try {
         if ($action === 'saveavailability') {
-            $sessions = participation_service::get_sessions((int)$course->id);
+            $sessions = participation_service::get_mentor_sessions((int)$course->id);
             $availability = optional_param_array('availability', [], PARAM_ALPHA);
             $notes = optional_param_array('notes', [], PARAM_TEXT);
             $rows = [];
@@ -56,8 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-$sessions = participation_service::get_sessions((int)$course->id);
-uasort($sessions, static fn($a, $b) => [$a->sessiondate, $a->id] <=> [$b->sessiondate, $b->id]);
+$sessions = participation_service::get_mentor_sessions((int)$course->id);
 $mentors = participation_service::get_mentors($course);
 $statuses = participation_service::availability_statuses();
 

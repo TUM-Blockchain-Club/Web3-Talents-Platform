@@ -186,6 +186,20 @@ class participation_service {
         return $DB->get_records('local_w3t_session', ['courseid' => $courseid], 'sessiondate DESC, id DESC');
     }
 
+    /** Mentor scheduling excludes labelled lectures; retain custom/legacy presentation names. */
+    public static function is_lecture_session(stdClass $session): bool {
+        return (bool)preg_match('/\blectures?\b/i', $session->name);
+    }
+
+    /** Chronological mentor sessions, independent of the all-session attendance calendar. */
+    public static function get_mentor_sessions(int $courseid): array {
+        $sessions = array_filter(self::get_sessions($courseid),
+            static fn($session) => !self::is_lecture_session($session));
+        uasort($sessions, static fn($a, $b) => [(int)$a->sessiondate, (int)$a->id]
+            <=> [(int)$b->sessiondate, (int)$b->id]);
+        return $sessions;
+    }
+
     /**
      * Return one session.
      *

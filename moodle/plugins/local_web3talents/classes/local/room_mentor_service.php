@@ -40,7 +40,37 @@ class room_mentor_service {
         global $DB;
         $session = $DB->get_record('local_w3t_session', ['id' => $sessionid, 'courseid' => $courseid]);
         if (!$session) { throw new \moodle_exception('error_unknown_session', 'local_web3talents'); }
+        if (participation_service::is_lecture_session($session)) {
+            throw new \moodle_exception('mentor_presentation_required', 'local_web3talents');
+        }
         return $session;
+    }
+
+    /** Prefer the explicitly linked session; for legacy rooms use the round's selection deadline. */
+    public static function default_session_id(int $courseid, ?\stdClass $result = null, ?int $now = null): int {
+        global $DB;
+        $sessions = participation_service::get_mentor_sessions($courseid);
+        if (!$sessions) { return 0; }
+        if ($result && (int)$result->courseid !== $courseid) {
+            throw new \moodle_exception('error_unknown_room_result', 'local_web3talents');
+        }
+        if ($result && !empty($result->sessionid)) {
+            return isset($sessions[$result->sessionid]) ? (int)$result->sessionid : 0;
+        }
+        if ($result) {
+            $round = $DB->get_record('local_w3t_round', ['id' => $result->roundid, 'courseid' => $courseid], '*', MUST_EXIST);
+            // The final allocation belongs to the first presentation after selection,
+            // not the latest calendar date and not whichever session is upcoming today.
+            $threshold = max((int)$round->opentime, (int)$round->closetime);
+            foreach ($sessions as $session) {
+                if ((int)$session->sessiondate >= $threshold) { return (int)$session->id; }
+            }
+            return 0;
+        }
+        foreach ($sessions as $session) {
+            if ((int)$session->sessiondate >= ($now ?? time())) { return (int)$session->id; }
+        }
+        return (int)end($sessions)->id;
     }
 
     /** Legacy results may have one unambiguous session in their existing mentor assignments. */

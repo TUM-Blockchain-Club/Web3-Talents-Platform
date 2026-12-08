@@ -235,9 +235,10 @@ $groups = $DB->get_records('local_w3t_pgroup', ['partnersetid' => $selectedround
 $topics = $DB->get_records('local_w3t_topic', ['roundid' => $selectedround->id]);
 $recommendedroomcount = max(1, (int)ceil(count($groups) / max(1, count($topics))));
 $existingresult = room_assignment_service::get_latest_result((int)$selectedround->id);
-$selectedsessionid = $existingresult ? room_mentor_service::session_id($existingresult) : 0;
+$selectedsessionid = room_mentor_service::default_session_id((int)$course->id,
+    $existingresult ?: (object)['courseid' => $course->id, 'roundid' => $selectedround->id, 'sessionid' => 0]);
 $sessionoptions = [];
-foreach ($DB->get_records('local_w3t_session', ['courseid' => $course->id], 'sessiondate ASC, id ASC') as $session) {
+foreach (\local_web3talents\local\participation_service::get_mentor_sessions((int)$course->id) as $session) {
     $available = count(mentor_grading_service::get_available_mentors($course, (int)$session->id));
     $sessionoptions[$session->id] = $session->name . ' · ' . userdate($session->sessiondate)
         . ' · ' . get_string('room_mentors_available_count', 'local_web3talents', $available);
