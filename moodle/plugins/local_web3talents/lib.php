@@ -238,13 +238,6 @@ function local_web3talents_extend_navigation_course(navigation_node $navigation,
             'local_web3talents_mentor_rooms'
         );
         $root->add(
-            get_string('participation', 'local_web3talents'),
-            new moodle_url('/local/web3talents/participation.php'),
-            navigation_node::TYPE_SETTING,
-            null,
-            'local_web3talents_participation_mentor'
-        );
-        $root->add(
             get_string('mentor_availability', 'local_web3talents'),
             new moodle_url('/local/web3talents/mentor_availability.php'),
             navigation_node::TYPE_SETTING,
