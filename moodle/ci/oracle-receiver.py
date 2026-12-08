@@ -99,7 +99,7 @@ def main():
             php('purge_caches.php')
             php('maintenance.php', '--disable')
             # Anonymous HTTP smoke check only: never launch cron, mail or setup scripts.
-            body = run('curl', '--fail', '--silent', '--show-error', '--retry', '6',
+            body = run('curl', '--fail', '--silent', '--show-error', '--location', '--max-redirs', '3', '--retry', '6',
                        '--retry-connrefused', '--retry-delay', '2', '--max-time', '20',
                        'https://moodle.web3-talents.com/login/index.php', capture=True)
             if 'name="username"' not in body or 'name="password"' not in body:
