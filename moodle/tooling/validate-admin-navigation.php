@@ -9,6 +9,13 @@ function navigation_check(bool $ok, string $label): void {
     if (!$ok) { throw new RuntimeException('FAIL: ' . $label); }
     echo 'PASS: ' . $label . PHP_EOL;
 }
+$completed = false;
+register_shutdown_function(function() use (&$completed): void {
+    if (!$completed) { error_log('Navigation assertions did not complete'); exit(1); }
+});
+$fixturetx = $DB->start_delegated_transaction();
+$rollback = new RuntimeException('Navigation fixtures rollback');
+try {
 \core\session\manager::set_user(get_admin());
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $_GET = [];
@@ -17,6 +24,16 @@ $pages = ['dashboard' => 'index.php', 'add-participant' => 'add_participant.php'
     'participants' => 'participant_setup.php', 'topics' => 'topic_rounds.php',
     'rooms' => 'room_assignments.php', 'applicants' => 'applicants.php',
     'progress' => 'participant_progress.php'];
+if ($mode === 'rooms') {
+    $fixturecourse = \local_web3talents\local\participation_service::get_configured_course();
+    $times = ['timecreated' => time(), 'timemodified' => time()];
+    $psetid = $DB->insert_record('local_w3t_pset', $times + ['courseid' => $fixturecourse->id, 'name' => 'Navigation fixture']);
+    $roundid = $DB->insert_record('local_w3t_round', $times + ['courseid' => $fixturecourse->id,
+        'partnersetid' => $psetid, 'name' => 'Navigation fixture', 'status' => 'finalized']);
+    $resultid = $DB->insert_record('local_w3t_room_result', $times + ['courseid' => $fixturecourse->id,
+        'roundid' => $roundid, 'roomcount' => 1, 'generatedby' => get_admin()->id]);
+    $DB->insert_record('local_w3t_room', ['resultid' => $resultid, 'roomname' => 'Room1']);
+}
 if ($mode === 'course') {
     $course = \local_web3talents\local\participation_service::get_configured_course();
     $PAGE->set_course($course);
@@ -63,3 +80,7 @@ if ($mode !== 'progress' && $mode !== 'course') {
         'Underlying Users, Courses and Server settings remain accessible');
 }
 echo "No participant data changed; no emails sent.\n";
+$completed = true;
+} finally {
+    try { $fixturetx->rollback($rollback); } catch (RuntimeException $e) { if ($e !== $rollback) { throw $e; } }
+}
