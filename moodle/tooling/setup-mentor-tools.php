@@ -18,7 +18,7 @@ $CFG->nosmsever = true;
 \core\session\manager::set_user(get_admin());
 $context = context_course::instance($course->id);
 $links = [
-    'grading' => ['Grading and feedback', 'mentor_grading.php', 'Record attendance, grade presentations and leave feedback for your assigned rooms.'],
+    'grading' => ['Grading and attendance', 'mentor_grading.php', 'Record attendance, grade presentations and leave feedback for your assigned rooms.'],
     'availability' => ['My mentor availability', 'mentor_availability.php', 'Set your availability for upcoming sessions.'],
     'rooms' => ['My mentor room assignments', 'mentor_rooms.php', 'See your assigned rooms and students after allocations are published.'],
 ];

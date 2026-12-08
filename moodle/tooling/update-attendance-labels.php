@@ -9,7 +9,7 @@ $changes = [];
 foreach ($DB->get_records('url', ['course' => $course->id]) as $record) {
     if (parse_url($record->externalurl, PHP_URL_PATH) === '/local/web3talents/participation.php') {
         $changes[] = ['table' => 'url', 'old' => $record, 'new' => (object)['id' => $record->id,
-            'name' => 'Attendance', 'intro' => '<p>Record attendance for students in your assigned room. Use Grading and feedback for presentation scores.</p>']];
+            'name' => 'Attendance', 'intro' => '<p>Record attendance for students in your assigned room. Use Grading and attendance for presentation scores.</p>']];
     }
 }
 foreach ($DB->get_records('page', ['course' => $course->id]) as $record) {
