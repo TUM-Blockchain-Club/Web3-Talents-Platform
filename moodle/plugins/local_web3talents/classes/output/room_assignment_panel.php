@@ -36,6 +36,21 @@ class room_assignment_panel {
             $session = \local_web3talents\local\participation_service::get_session($sessionid);
             $html .= \html_writer::tag('p', s($session->name) . ' · ' . userdate($session->sessiondate));
         }
+        $coursecontext = \context_course::instance($state['round']->courseid);
+        if ($sessionid && has_capability('local/web3talents:manage', $coursecontext)
+                && has_capability('local/web3talents:assignroommentors', $coursecontext)) {
+            $html .= \html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false),
+                'class' => 'mb-3', 'data-region' => 'room-auto-assign-mentors']);
+            foreach (['action' => 'autoassignmentors', 'roundid' => $state['round']->id,
+                    'resultid' => $state['result']->id, 'sesskey' => sesskey()] as $name => $value) {
+                $html .= \html_writer::empty_tag('input', ['type' => 'hidden', 'name' => $name, 'value' => $value]);
+            }
+            $html .= \html_writer::tag('button', get_string('auto_assign_available_mentors', 'local_web3talents'),
+                ['type' => 'submit', 'class' => 'btn btn-primary']);
+            $html .= \html_writer::tag('p', get_string('room_auto_assign_mentors_help', 'local_web3talents'),
+                ['class' => 'text-muted mt-2']);
+            $html .= \html_writer::end_tag('form');
+        }
         $html .= \html_writer::link(new \moodle_url('/local/web3talents/mentor_grading.php',
             ['resultid' => $state['result']->id] + ($sessionid ? ['sessionid' => $sessionid] : [])),
             get_string('room_mentors_manage', 'local_web3talents'), ['class' => 'btn btn-secondary mb-3']);

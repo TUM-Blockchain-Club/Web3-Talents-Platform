@@ -68,6 +68,20 @@ try {
     $state = rooms::get_result_state($result->id);
     $panel = \local_web3talents\output\room_assignment_panel::render($state);
     rmcheck(str_contains($panel, '1 room(s) have no active mentor'), 'Uncovered room flagged to admin');
+    rmcheck(str_contains($panel, 'data-region="room-auto-assign-mentors"')
+        && str_contains($panel, 'value="autoassignmentors"'), 'Room page offers admin auto-assignment');
+    foreach ([0, 8] as $i) {
+        \core\session\manager::set_user($users[$i]);
+        rmcheck(!str_contains(\local_web3talents\output\room_assignment_panel::render($state),
+            'data-region="room-auto-assign-mentors"'), 'Non-admin cannot see room auto-assignment button');
+        rmdenied(fn() => workflow::fill_available($course->id, $result->id, $round->id, $users[$i]->id),
+            'Non-admin cannot submit room auto-assignment');
+    }
+    \core\session\manager::set_user($admin);
+    rmdenied(fn() => workflow::fill_available(SITEID, $result->id, $round->id, $admin->id),
+        'Room action rejects a foreign-course result');
+    rmdenied(fn() => workflow::fill_available($course->id, $result->id, $round->id + 1, $admin->id),
+        'Room action rejects a mismatched round');
     $roomid = (int)reset($assigned)->roomid;
     $placement = $DB->get_record('local_w3t_room_group', ['resultid' => $result->id, 'roomid' => $roomid], '*', IGNORE_MULTIPLE);
     $studentid = $DB->get_field('local_w3t_pmember', 'userid', ['pgroupid' => $placement->pgroupid]);
@@ -86,7 +100,10 @@ try {
     rmdenied(fn() => grading::auto_assign_available_mentors($other->id, $result->id, $admin->id),
         'Cannot use another session availability on bound rooms');
     $DB->set_field('local_w3t_mavail', 'availability', 'available', ['sessionid' => $session->id, 'userid' => $users[9]->id]);
-    grading::auto_assign_available_mentors($session->id, $result->id, $admin->id);
+    $placements = $DB->get_records('local_w3t_room_group', ['resultid' => $result->id], 'id');
+    $counts = workflow::fill_available($course->id, $result->id, $round->id, $admin->id);
+    rmcheck($counts['created'] === 1 && $placements == $DB->get_records('local_w3t_room_group',
+        ['resultid' => $result->id], 'id'), 'Room action fills one vacancy without moving teams');
     $filled = grading::get_assignments_by_room($session->id, $result->id);
     rmcheck(count($filled) === 2 && (int)$filled[$roomid]->mentorid === (int)$users[8]->id,
         'Fill gaps uses newly available mentors without moving existing mentor');
@@ -95,7 +112,7 @@ try {
     \core\session\manager::set_user($admin);
     rmcheck(count(\local_web3talents\local\mentor_room_access::attendance_students($session->id, $users[8]->id)) === 4,
         'Generated mentor assignment grants only that room attendance access');
-    grading::auto_assign_available_mentors($session->id, $result->id, $admin->id);
+    workflow::fill_available($course->id, $result->id, $round->id, $admin->id);
     rmcheck(count(grading::get_assignments_by_room($session->id, $result->id)) === 2, 'Repeated auto-fill is idempotent');
     $new = workflow::generate($round->id, 2, $session->id, $admin->id);
     rmcheck(!$DB->record_exists('local_w3t_room_mentor', ['resultid' => $result->id])
@@ -113,6 +130,8 @@ try {
     rmcheck(str_contains($page, 'id="mentor-sessionid"') && str_contains($page, 'name="sessionid"')
         && str_contains($page, 'available mentors') && str_contains($page, '2 room(s) have no active mentor'),
         'Admin generation page renders session selector, availability counts and coverage warning');
+    rmcheck(str_contains($page, 'data-region="room-auto-assign-mentors"'),
+        'Full room page includes the auto-assignment form');
 } catch (\Throwable $e) {
     echo get_class($e) . ': ' . $e->getMessage() . PHP_EOL . $e->getTraceAsString() . PHP_EOL;
     throw $e;

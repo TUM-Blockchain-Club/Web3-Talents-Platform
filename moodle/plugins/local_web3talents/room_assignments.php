@@ -76,6 +76,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && in_array($action, ['downloadzoomcsv'
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_sesskey();
     try {
+        if ($action === 'autoassignmentors') {
+            $resultid = required_param('resultid', PARAM_INT);
+            $roundid = required_param('roundid', PARAM_INT);
+            $counts = room_mentor_service::fill_available((int)$course->id, $resultid, $roundid, (int)$USER->id);
+            redirect(new moodle_url($url, ['roundid' => $roundid]),
+                get_string('mentor_rooms_auto_assigned', 'local_web3talents', $counts), null,
+                \core\output\notification::NOTIFY_SUCCESS);
+        }
+
         if ($action === 'generate') {
             require_capability('local/web3talents:managerooms', $coursecontext);
             $roundid = required_param('roundid', PARAM_INT);

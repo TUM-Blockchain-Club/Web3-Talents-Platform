@@ -193,6 +193,7 @@ $string['room_mentor_generation_help'] = 'Choose the presentation session for th
 $string['room_mentors_available_count'] = '{$a} available mentors';
 $string['room_mentors_uncovered'] = '{$a} room(s) have no active mentor assigned. Arrange coverage, then use Manage room mentors to fill the gaps without regenerating teams or topics.';
 $string['room_mentors_manage'] = 'Manage room mentors and grading';
+$string['room_auto_assign_mentors_help'] = 'Fill unassigned rooms using mentors marked Available for the presentation shown above. Existing mentor assignments and student teams stay unchanged. No emails are sent.';
 $string['room_mentor_session_in_use'] = 'This presentation session is already linked to another topic round. Select the correct session or manage that round’s existing mentors.';
 $string['room_mentor_wrong_session'] = 'These rooms belong to a different presentation session. Select the session used when generating them.';
 $string['final_topic_assignment_details'] = '<strong>{$a->team}</strong> is assigned <strong>{$a->topic}</strong> in <strong>{$a->room}</strong>.';
