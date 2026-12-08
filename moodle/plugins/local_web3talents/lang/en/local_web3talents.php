@@ -306,6 +306,7 @@ $string['error_room_generation_missing_data'] = 'Room generation needs topics an
 $string['error_room_count_too_low'] = 'Room count is too low for the number of partner groups and topics.';
 $string['error_zoom_csv_empty'] = 'The Zoom CSV cannot be created because this room result has no assigned participants.';
 $string['error_zoom_csv_missing_email'] = 'The Zoom CSV cannot be created because {$a} does not have a valid email address.';
+$string['error_zoom_csv_conflicting_rooms'] = 'The Zoom CSV cannot be created because the email address for {$a} is assigned to more than one room. Review the student and mentor room assignments first.';
 $string['error_invalid_round_window'] = 'The voting close time must be after the open time.';
 $string['error_open_round_exists'] = 'Only one topic round can be open for a course at a time.';
 $string['error_four_topics_required'] = 'A topic round must have exactly four topic names.';
