@@ -20,7 +20,7 @@ for mode in dashboard settings; do
   "${dc[@]}" exec -T web php admin/cli/purge_caches.php
   "${dc[@]}" exec -T web php /opt/web3talents/tooling/validate-admin-navigation.php "--$mode"
 done
-for test in team-drafts generated-room-mentors mentor-session-selection; do
+for test in team-drafts generated-room-mentors mentor-session-selection room-exports; do
   "${dc[@]}" exec -T web php admin/cli/purge_caches.php
   "${dc[@]}" exec -T web php "/opt/web3talents/tooling/validate-${test}.php"
 done

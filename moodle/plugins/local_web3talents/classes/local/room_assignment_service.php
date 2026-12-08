@@ -282,19 +282,33 @@ class room_assignment_service {
         $rows = [
             ['Pre-assign Room Name', 'Email Address'],
         ];
+        $mentors = room_mentor_service::contacts($state['result']);
+        $roombyemail = [];
 
         foreach ($state['rooms'] as $roomstate) {
+            $people = [];
             foreach ($roomstate['assignments'] as $assignment) {
                 foreach ($assignment['members'] as $member) {
-                    $email = strtolower(trim((string)$member->email));
-                    if (!validate_email($email)) {
-                        throw new moodle_exception('error_zoom_csv_missing_email', 'local_web3talents', '', fullname($member));
-                    }
-                    $rows[] = [
-                        $roomstate['room']->roomname,
-                        $email,
-                    ];
+                    $people[] = $member;
                 }
+            }
+            if (isset($mentors[$roomstate['room']->id])) {
+                $people[] = $mentors[$roomstate['room']->id];
+            }
+            foreach ($people as $person) {
+                $email = strtolower(trim((string)$person->email));
+                if (!validate_email($email)) {
+                    throw new moodle_exception('error_zoom_csv_missing_email', 'local_web3talents', '', fullname($person));
+                }
+                // Zoom identifies people by email: avoid duplicate or contradictory pre-assignments.
+                if (isset($roombyemail[$email])) {
+                    if ($roombyemail[$email] !== (int)$roomstate['room']->id) {
+                        throw new moodle_exception('error_zoom_csv_conflicting_rooms', 'local_web3talents', '', fullname($person));
+                    }
+                    continue;
+                }
+                $roombyemail[$email] = (int)$roomstate['room']->id;
+                $rows[] = [$roomstate['room']->roomname, $email];
             }
         }
 
@@ -341,7 +355,7 @@ class room_assignment_service {
      * Write internal room assignments to a temporary Excel workbook.
      *
      * The layout matches the previous Web3 Talents internal export: one sheet titled
-     * Buddy Groups, grouped by topic, with breakout room number and participant columns.
+     * Buddy Groups, grouped by topic, with room, participant and mentor columns.
      *
      * @param int $resultid Result id.
      * @param int|null $requestedby User id to log as downloader, or null to avoid logging.
@@ -352,8 +366,11 @@ class room_assignment_service {
         global $CFG;
 
         $state = $state ?? self::get_result_state($resultid);
+        $mentors = room_mentor_service::contacts($state['result']);
         $personcolumncount = self::internal_export_person_column_count($state);
-        $exportcolumncount = $personcolumncount + 1;
+        $mentorcolumn = $personcolumncount + 2;
+        $emailcolumn = $personcolumncount + 3;
+        $exportcolumncount = $emailcolumn;
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Buddy Groups');
@@ -382,6 +399,10 @@ class room_assignment_service {
                 $sheet->setCellValue([++$col, $row], 'Person ' . $i);
                 self::internal_excel_header_cell($sheet, $col, $row);
             }
+            foreach ([$mentorcolumn => 'Mentor', $emailcolumn => 'Mentor email'] as $column => $label) {
+                $sheet->setCellValue([$column, $row], $label);
+                self::internal_excel_header_cell($sheet, $column, $row);
+            }
             $row++;
 
             foreach ($state['rooms'] as $roomstate) {
@@ -395,13 +416,22 @@ class room_assignment_service {
 
                 foreach ($assignments as $assignment) {
                     $members = array_values($assignment['members'] ?? []);
-                    $sheet->setCellValue([1, $row], self::format_room_number($roomstate['room']->roomname));
+                    $sheet->setCellValueExplicit([1, $row], (string)self::format_room_number($roomstate['room']->roomname),
+                        \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                     self::internal_excel_body_cell($sheet, 1, $row, 'center');
 
                     for ($i = 0; $i < $personcolumncount; $i++) {
                         $member = $members[$i] ?? null;
-                        $sheet->setCellValue([$i + 2, $row], $member ? fullname($member) : '');
+                        $sheet->setCellValueExplicit([$i + 2, $row], $member ? fullname($member) : '',
+                            \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                         self::internal_excel_body_cell($sheet, $i + 2, $row);
+                    }
+                    $mentor = $mentors[$roomstate['room']->id] ?? null;
+                    foreach ([$mentorcolumn => $mentor ? fullname($mentor) : get_string('room_mentor_unassigned', 'local_web3talents'),
+                            $emailcolumn => $mentor ? $mentor->email : ''] as $column => $value) {
+                        $sheet->setCellValueExplicit([$column, $row], $value,
+                            \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                        self::internal_excel_body_cell($sheet, $column, $row);
                     }
                     $row++;
                 }
@@ -411,6 +441,8 @@ class room_assignment_service {
         }
 
         self::internal_excel_set_column_widths($sheet, $state, $personcolumncount);
+        $sheet->getColumnDimensionByColumn($mentorcolumn)->setWidth(40);
+        $sheet->getColumnDimensionByColumn($emailcolumn)->setWidth(48);
 
         make_temp_directory('local_web3talents/exports');
         $filepath = $CFG->tempdir . '/local_web3talents/exports/' . uniqid('internal-room-assignments-', true) . '.xlsx';
