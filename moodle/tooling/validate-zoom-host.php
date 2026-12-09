@@ -109,12 +109,15 @@ check(!service::authorised(), 'Guest denied');
 \core\session\manager::set_user($student);
 blocked(fn() => service::launch($fake), 'Student denied', 'zoom_forbidden');
 $dashboard = new \local_web3talents\output\dashboard();
-check(!$dashboard->export_for_template($OUTPUT)['canstarthost'], 'Dashboard hides host action from students');
+$PAGE->set_context(context_system::instance());
+$PAGE->set_url(new moodle_url('/local/web3talents/index.php'));
+$renderer = $PAGE->get_renderer('core');
+check(!$dashboard->export_for_template($renderer)['canstarthost'], 'Dashboard hides host action from students');
 \core\session\manager::set_user(get_admin());
-$view = $dashboard->export_for_template($OUTPUT);
+$view = $dashboard->export_for_template($renderer);
 check($view['canstarthost'] && str_ends_with($view['zoomhosturl'], '/local/web3talents/zoom_host.php'),
     'Dashboard exposes only safe Moodle launcher to admins, not a host credential');
-$html = $OUTPUT->render_from_template('local_web3talents/dashboard', $view);
+$html = $renderer->render_from_template('local_web3talents/dashboard', $view);
 check(str_contains($html, 'Start Zoom as host') && !str_contains($html, '?zak='), 'Host button rendered without Zoom token');
 blocked(fn() => service::launch($fake), 'HTTP denied before upstream request', 'zoom_httpsrequired');
 $CFG->wwwroot = 'https://fixture.invalid';
