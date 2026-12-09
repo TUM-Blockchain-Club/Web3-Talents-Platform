@@ -37,7 +37,6 @@ echo local_web3talents_action_bar([[
     'url' => new moodle_url('/local/web3talents/index.php'),
     'label' => get_string('dashboard_back', 'local_web3talents'),
 ]]);
-echo html_writer::tag('p', get_string('zoom_host_help', 'local_web3talents'));
 $blocker = zoom_host_service::blocker();
 if ($blocker) {
     echo $OUTPUT->notification(get_string($blocker, 'local_web3talents'), 'warning');
