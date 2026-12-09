@@ -17,6 +17,15 @@ $transaction=$DB->start_delegated_transaction();
 $rollback=new RuntimeException('Intentional isolated fixture rollback');
 try {
     require(__DIR__ . '/mentor-room-test-fixture.php');
+    $originalassignments = grading::get_assignments_by_room($sessionid, $resultid);
+    mentor_denied(fn() => grading::assign_mentor($sessionid, $resultid, $room2, $mentor1, $mentor1),
+        'Mentor cannot assign themselves to another room through the service');
+    mentor_denied(fn() => grading::assign_mentor($sessionid, $resultid, $room1, 0, $mentor1),
+        'Mentor cannot clear their own room assignment');
+    mentor_denied(fn() => grading::auto_assign_available_mentors($sessionid, $resultid, $mentor1),
+        'Mentor cannot trigger automatic mentor assignment');
+    mentor_check(grading::get_assignments_by_room($sessionid, $resultid) == $originalassignments,
+        'Rejected mentor assignment requests preserve all rooms');
     grading::save_grades_bulk($sessionid,$resultid,$room1,[$student1=>['grade'=>6,'notes'=>'Clear presentation'], $student2=>['grade'=>0,'notes'=>'Needs support']],$mentor1,$state);
     $grades=grading::get_grades_by_user($sessionid,$resultid);
     mentor_check(count($grades)===2 && (float)$grades[$student1]->grade===6.0 && (float)$grades[$student2]->grade===0.0
@@ -95,6 +104,10 @@ try {
     require($CFG->dirroot.'/local/web3talents/'.($rendergrading ? 'mentor_grading.php' : 'participation.php'));
     $html=ob_get_clean();
     if ($rendergrading && !$renderadmin) {
+        mentor_check(!str_contains($html, 'Back to admin dashboard')
+            && !str_contains($html, '/local/web3talents/room_assignments.php')
+            && !str_contains($html, 'Administrators assign available mentors'),
+            'Mentor view hides admin navigation, room-management links and admin-only instructions');
         mentor_check(str_contains($html,'name="grade['.$student1.']"')
             && !str_contains($html,'name="grade['.$student3.']"')
             && !str_contains($html,'value="assignmentor"'),'Rendered mentor grading is restricted to their room');
@@ -102,6 +115,8 @@ try {
             && !str_contains($html,'name="attendance['.$student3.']"')
             && str_contains($html,'Save grades and attendance'), 'Mentor can mark attendance directly beside their own-room grades');
     } else if ($rendergrading && $renderadmin) {
+        mentor_check(str_contains($html, 'Back to admin dashboard') && str_contains($html, 'value="assignmentor"'),
+            'Admin retains the dashboard return link and room-assignment controls');
         mentor_check(str_contains($html,'name="attendance['.$student3.']"')
             && !str_contains($html,'value="autoassign"')
             && !str_contains($html,'Auto-assign available mentors'), 'Admin grading includes attendance but no duplicate auto-assignment button');
@@ -115,6 +130,10 @@ try {
     mentor_check(!str_contains($html,'value="createsession"') && !str_contains($html,'value="updatesession"')
         && !str_contains($html,'zoom_attendance.php') && !str_contains($html,'name="participation['),
         'Rendered mentor page has no session-management, global Zoom review, or legacy score controls');
+    }
+    if ($rendergrading) {
+        mentor_check(str_contains($html, 'Mentor notes') && !str_contains($html, 'Admin notes'),
+            'Grading feedback is labelled Mentor notes');
     }
 } finally {
     try {$transaction->rollback($rollback);} catch(RuntimeException $e) {if ($e!==$rollback) {throw $e;}}
