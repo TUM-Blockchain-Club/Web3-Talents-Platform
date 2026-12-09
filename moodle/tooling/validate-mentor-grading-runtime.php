@@ -97,6 +97,11 @@ try {
         'Attendance can be recorded without a grade');
     $rendergrading=in_array('--grading',$argv,true);
     $renderadmin=in_array('--admin',$argv,true);
+    // A second allocated session has no assignment for this mentor; only an admin needs a picker.
+    $secondround = $DB->insert_record('local_w3t_round', $times + ['courseid' => $course->id, 'partnersetid' => $pset,
+        'name' => 'Second grading session', 'opentime' => $now, 'closetime' => $now + 3600]);
+    $DB->insert_record('local_w3t_room_result', $times + ['courseid' => $course->id, 'roundid' => $secondround,
+        'sessionid' => $empty->id, 'roomcount' => 1, 'generatedby' => $admin]);
     \core\session\manager::set_user($DB->get_record('user',['id'=>$renderadmin ? $admin : $mentor1],'*',MUST_EXIST));
     $_SERVER['REQUEST_METHOD']='GET';
     $_GET=['sessionid'=>$sessionid];
@@ -115,9 +120,9 @@ try {
             && !str_contains($html,'name="attendance['.$student3.']"')
             && str_contains($html,'Save grades and attendance'), 'Mentor can mark attendance directly beside their own-room grades');
     } else if ($rendergrading && $renderadmin) {
-        mentor_check(str_contains($html, 'Back to admin dashboard') && !str_contains($html, 'value="assignmentor"')
+        mentor_check(!str_contains($html, 'Back to admin dashboard') && !str_contains($html, 'value="assignmentor"')
             && !str_contains($html, 'name="mentorid"'),
-            'Admin grading retains dashboard navigation but no room-assignment editing');
+            'Admin grading omits dashboard navigation and room-assignment editing');
         mentor_check(str_contains($html,'name="attendance['.$student3.']"')
             && !str_contains($html,'value="autoassign"')
             && !str_contains($html,'Auto-assign available mentors'), 'Admin grading includes attendance but no duplicate auto-assignment button');
@@ -133,6 +138,8 @@ try {
         'Rendered mentor page has no session-management, global Zoom review, or legacy score controls');
     }
     if ($rendergrading) {
+        mentor_check(str_contains($html, 'id="sessionid"') === $renderadmin
+            && !str_contains($html, 'To assign or change room mentors'), 'Show picker only when multiple sessions can be graded');
         mentor_check(str_contains($html, 'Mentor notes') && !str_contains($html, 'Admin notes'),
             'Grading feedback is labelled Mentor notes');
     }

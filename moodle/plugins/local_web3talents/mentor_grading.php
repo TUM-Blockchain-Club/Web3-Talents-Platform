@@ -36,49 +36,34 @@ $url = new moodle_url('/local/web3talents/mentor_grading.php');
 $action = optional_param('action', '', PARAM_ALPHAEXT);
 
 $sessions = participation_service::get_mentor_sessions((int)$course->id);
-$result = room_assignment_service::get_latest_result_for_course((int)$course->id);
-$requestedresultid = optional_param('resultid', 0, PARAM_INT);
-if ($canassign && $requestedresultid) {
-    $result = $DB->get_record('local_w3t_room_result', ['id' => $requestedresultid, 'courseid' => $course->id]) ?: $result;
-}
-$defaultsessionid = \local_web3talents\local\room_mentor_service::default_session_id((int)$course->id, $result);
-$defaultresultid = $result ? (int)$result->id : 0;
-
-/**
- * Resolve a requested session id, falling back to the default when it is not ours.
- *
- * @param array $sessions Sessions for this course, keyed by id.
- * @param int $requested Requested session id.
- * @param int $default Default session id.
- * @return array [resolved id, whether the requested id was rejected]
- */
-function web3t_grading_resolve_id(array $sessions, int $requested, int $default): array {
-    if ($requested && !isset($sessions[$requested])) {
-        return [$default, true];
-    }
-    return [$requested ?: $default, false];
-}
-
-[$sessionid, $unknownsession] = web3t_grading_resolve_id($sessions, optional_param('sessionid', 0, PARAM_INT), $defaultsessionid);
 if (!$canassign) {
     \local_web3talents\local\mentor_room_access::require_mentor((int)$course->id, (int)$USER->id,
         'local/web3talents:gradeassignedroom');
-    $defaultresultid = $sessionid ? \local_web3talents\local\mentor_room_access::session_result_id($sessionid) : 0;
 }
-
-$resultid = optional_param('resultid', 0, PARAM_INT);
-$unknownresult = false;
-if ($resultid && !$DB->record_exists('local_w3t_room_result', ['id' => $resultid, 'courseid' => $course->id])) {
-    $resultid = $defaultresultid;
-    $unknownresult = true;
-} else if (!$resultid) {
-    $resultid = $defaultresultid;
+// Offer only presentations with a saved allocation that this viewer can grade.
+$results = [];
+foreach ($sessions as $id => $session) {
+    $allocated = \local_web3talents\local\mentor_room_access::session_result_id((int)$id);
+    if ($canassign) {
+        $bound = $DB->get_field_sql('SELECT MAX(id) FROM {local_w3t_room_result}
+            WHERE courseid = :courseid AND sessionid = :sessionid', ['courseid' => $course->id, 'sessionid' => $id]);
+        $allocated = max((int)$bound, $allocated);
+    } else if ($allocated && !$DB->record_exists('local_w3t_room_mentor',
+            ['sessionid' => $id, 'resultid' => $allocated, 'mentorid' => $USER->id])) {
+        $allocated = 0;
+    }
+    if ($allocated) {
+        $results[$id] = $allocated;
+    } else {
+        unset($sessions[$id]);
+    }
 }
-// Mentors cannot select an obsolete allocation or another session's result by URL.
-if (!$canassign && $resultid !== $defaultresultid) {
-    $resultid = $defaultresultid;
-    $unknownresult = true;
-}
+$requested = optional_param('sessionid', 0, PARAM_INT);
+$unknownsession = $requested && !isset($results[$requested]);
+$sessionid = isset($results[$requested]) ? $requested : (int)(array_search(max($results ?: [0]), $results) ?: 0);
+$resultid = $results[$sessionid] ?? 0;
+$requestedresult = optional_param('resultid', 0, PARAM_INT);
+$unknownresult = $requestedresult && $requestedresult !== $resultid;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     require_sesskey();
@@ -88,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!isset($sessions[$sessionid])) {
             throw new moodle_exception('error_unknown_session', 'local_web3talents');
         }
-        if (!$DB->record_exists('local_w3t_room_result', ['id' => $resultid, 'courseid' => $course->id])) {
+        if ($resultid !== $results[$sessionid]) {
             throw new moodle_exception('error_unknown_room_result', 'local_web3talents');
         }
 
@@ -131,31 +116,16 @@ $PAGE->requires->js(new moodle_url('/local/web3talents/mentor_grading.js'));
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('mentor_grading', 'local_web3talents'));
 echo html_writer::tag('p', get_string('mentor_grading_intro', 'local_web3talents'), ['class' => 'lead']);
-if ($canassign) {
-    echo html_writer::tag('p', get_string('mentor_grading_admin_help', 'local_web3talents'));
-}
 echo html_writer::div(get_string('mentor_grading_rubric', 'local_web3talents'), 'card card-body mb-4');
 
-echo local_web3talents_action_bar([
-    [
-        'url' => new moodle_url('/local/web3talents/index.php'),
-        'label' => get_string('pluginname', 'local_web3talents'),
-        'capability' => 'local/web3talents:manage',
-        'context' => local_web3talents_admin_context(),
-    ],
-    [
+if (!$canassign) {
+    echo local_web3talents_action_bar([[
         'url' => new moodle_url('/local/web3talents/mentor_availability.php'),
         'label' => get_string('mentor_availability', 'local_web3talents'),
         'capability' => 'local/web3talents:manageownavailability',
         'context' => $coursecontext,
-    ],
-    [
-        'url' => new moodle_url('/local/web3talents/room_assignments.php'),
-        'label' => get_string('room_assignments', 'local_web3talents'),
-        'capability' => 'local/web3talents:manage',
-        'context' => local_web3talents_admin_context(),
-    ],
-]);
+    ]]);
+}
 
 if ($unknownsession) {
     echo $OUTPUT->notification(get_string('error_unknown_session', 'local_web3talents'), \core\output\notification::NOTIFY_WARNING);
@@ -165,7 +135,8 @@ if ($unknownresult) {
 }
 
 if (!$sessions || !$sessionid) {
-    echo $OUTPUT->notification(get_string('no_sessions', 'local_web3talents'), \core\output\notification::NOTIFY_INFO);
+    echo $OUTPUT->notification(get_string($canassign ? 'grading_preparation_help' : 'no_assigned_mentor_room',
+        'local_web3talents'), \core\output\notification::NOTIFY_INFO);
     echo $OUTPUT->footer();
     exit;
 }
@@ -173,19 +144,15 @@ $sessionoptions = [];
 foreach ($sessions as $session) {
     $sessionoptions[(int)$session->id] = format_string($session->name) . ' - ' . userdate($session->sessiondate, get_string('strftimedatetimeshort'));
 }
-echo html_writer::start_tag('form', ['method' => 'get', 'action' => $url->out(false), 'class' => 'mb-3']);
-echo html_writer::label(get_string('select_session', 'local_web3talents'), 'sessionid', false, ['class' => 'me-2']);
-echo html_writer::select($sessionoptions, 'sessionid', $sessionid, false, ['id' => 'sessionid', 'class' => 'form-select d-inline-block w-auto me-2']);
-echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'resultid', 'value' => $resultid]);
-echo html_writer::tag('button', get_string('view'), ['type' => 'submit', 'class' => 'btn btn-secondary']);
-echo html_writer::end_tag('form');
-
-if (!$resultid) {
-    echo $OUTPUT->notification(get_string('grading_preparation_help', 'local_web3talents'), \core\output\notification::NOTIFY_INFO);
-    echo html_writer::link(new moodle_url('/local/web3talents/mentor_availability.php'),
-        get_string('mentor_availability', 'local_web3talents'), ['class'=>'btn btn-secondary']);
-    echo $OUTPUT->footer();
-    exit;
+if (count($sessionoptions) > 1) {
+    echo html_writer::start_tag('form', ['method' => 'get', 'action' => $url->out(false), 'class' => 'mb-3']);
+    echo html_writer::label(get_string('select_session', 'local_web3talents'), 'sessionid', false, ['class' => 'me-2']);
+    echo html_writer::select($sessionoptions, 'sessionid', $sessionid, false,
+        ['id' => 'sessionid', 'class' => 'form-select d-inline-block w-auto me-2']);
+    echo html_writer::tag('button', get_string('view'), ['type' => 'submit', 'class' => 'btn btn-secondary']);
+    echo html_writer::end_tag('form');
+} else {
+    echo html_writer::tag('p', $sessionoptions[$sessionid], ['class' => 'fw-bold']);
 }
 
 $state = room_assignment_service::get_result_state($resultid);
