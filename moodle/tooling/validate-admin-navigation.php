@@ -75,7 +75,8 @@ if ($mode === 'dashboard') {
     navigation_check($steps !== false && $setup !== false && $steps < $setup,
         'Weekly steps render before participant account setup');
 }
-if ($mode !== 'progress' && $mode !== 'course') {
+// These standalone pages do not load Moodle's full settings tree in the first place.
+if (!in_array($mode, ['progress', 'course', 'zoom-host'], true)) {
     $root = $PAGE->settingsnav->find('root', navigation_node::TYPE_SITE_ADMIN);
     navigation_check($root && $root->get('users') && $root->get('courses') && $root->get('server'),
         'Underlying Users, Courses and Server settings remain accessible');
