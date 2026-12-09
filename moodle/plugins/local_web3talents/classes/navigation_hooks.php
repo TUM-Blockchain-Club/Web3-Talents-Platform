@@ -13,7 +13,7 @@ final class navigation_hooks {
             'course_state.php', 'topic_rounds.php', 'room_assignments.php', 'participation.php',
             'mentor_availability.php', 'mentor_grading.php', 'mentor_rooms.php',
             'add_participant.php', 'participant_setup.php', 'participant_progress.php',
-            'team_drafts.php', 'zoom_attendance.php', 'zoom_attendance_settings.php',
+            'team_drafts.php', 'zoom_attendance.php', 'zoom_attendance_settings.php', 'zoom_host.php',
         ];
     }
 

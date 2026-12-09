@@ -90,6 +90,9 @@ class dashboard implements renderable, templatable {
 
         return [
             'enabled' => $enabled,
+            'canstarthost' => \local_web3talents\local\zoom_host_service::authorised()
+                && \local_web3talents\local\zoom_host_service::enabled(),
+            'zoomhosturl' => (new \moodle_url('/local/web3talents/zoom_host.php'))->out(false),
             'setupcards' => $setupcards,
             'addparticipanturl' => (new \moodle_url('/local/web3talents/add_participant.php'))->out(false),
             'manageparticipantsurl' => (new \moodle_url('/local/web3talents/participant_setup.php'))->out(false),

@@ -8,6 +8,10 @@ if ($CFG->dbname !== 'reviewtest' || getenv('W3T_ZOOM_TEST') !== '1' || empty($C
 }
 use local_web3talents\local\zoom_client;
 use local_web3talents\local\zoom_host_service as service;
+require_once($CFG->dirroot . '/user/lib.php');
+$transaction = $DB->start_delegated_transaction();
+$rollback = new RuntimeException('Roll back synthetic host fixtures');
+try {
 
 function check(bool $ok, string $label): void {
     if (!$ok) { throw new RuntimeException('FAIL: ' . $label); }
@@ -59,25 +63,68 @@ foreach (['host_id' => 'other-host', 'id' => 99999999999] as $key => $value) {
 $fake->responses = [['access_token' => "fixture\r\ninjected"]];
 blocked(fn() => $fake->start_url(), 'Malformed bearer token rejected', 'zoom_unavailable');
 
-$organiser = $DB->get_record('user', ['username' => 'reviewerone'], '*', MUST_EXIST);
-$student = $DB->get_record('user', ['username' => 'nonreviewer'], '*', MUST_EXIST);
-\core\session\manager::set_user($organiser);
-putenv('WEB3T_ZOOM_ORGANISER_IDS=');
-blocked(fn() => service::launch($fake), 'Manager without explicit approval denied', 'zoom_forbidden');
-\core\session\manager::set_user(get_admin());
-check(!service::authorised(), 'Site administrator is not implicitly allowlisted');
-\core\session\manager::set_user($student);
-putenv('WEB3T_ZOOM_ORGANISER_IDS=' . $student->id);
-blocked(fn() => service::launch($fake), 'Allowlisted student still denied', 'zoom_forbidden');
+$course = \local_web3talents\local\participation_service::get_configured_course();
+$users = [];
+foreach (['manager', 'mentor', 'student', 'admin'] as $role) {
+    $id = user_create_user((object)['username' => 'host-fixture-'.$role, 'firstname' => 'Host fixture',
+        'lastname' => $role, 'email' => $role.'@example.invalid', 'confirmed' => 1, 'auth' => 'manual',
+        'password' => 'not cached'], false, false);
+    $users[$role] = $DB->get_record('user', ['id' => $id], '*', MUST_EXIST);
+}
+$organiser = $users['manager'];
+$student = $users['student'];
+$managerrole = $DB->get_field('role', 'id', ['shortname' => 'manager'], MUST_EXIST);
+role_assign($managerrole, $organiser->id, context_system::instance()->id);
+$teacherrole = $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+role_assign($teacherrole, $users['mentor']->id, context_course::instance($course->id)->id);
+// Reuse a complete private connection, not a combination of two credential sets.
+\local_web3talents\local\zoom_attendance_config::save($config + ['enabled' => false]);
+foreach ($config as $key => $value) { putenv('WEB3T_ZOOM_' . strtoupper($key)); }
+check(service::configuration() == $config, 'Host launch can use private connection even when attendance sync is disabled');
+putenv('WEB3T_ZOOM_CLIENT_ID=partial-override');
+check(service::configuration()['client_secret'] === '', 'Partial environment override never borrows private secrets');
+foreach ($config as $key => $value) { putenv('WEB3T_ZOOM_' . strtoupper($key) . '=' . $value); }
+putenv('WEB3T_ZOOM_HOST_ENABLED');
+set_config('zoom_host_enabled', 0, 'local_web3talents');
+check(!service::enabled(), 'Host launch defaults to disabled independently of credentials');
+set_config('zoom_host_enabled', 1, 'local_web3talents');
+check(service::enabled(), 'Explicit host enable switch works');
 \core\session\manager::set_user($organiser);
 putenv('WEB3T_ZOOM_ORGANISER_IDS=' . $organiser->id);
-check(service::authorised(), 'Explicitly allowlisted course manager allowed');
+blocked(fn() => service::launch($fake), 'Non-site-admin manager denied even with legacy allowlist', 'zoom_forbidden');
+\core\session\manager::set_user($users['mentor']);
+blocked(fn() => service::launch($fake), 'Mentor denied', 'zoom_forbidden');
+\core\session\manager::set_user(get_admin());
+check(service::authorised(), 'Primary site administrator allowed without allowlist');
+$CFG->siteadmins .= ',' . $users['admin']->id;
+\core\session\manager::set_user($users['admin']);
+check(service::authorised(), 'Additional site administrator allowed without allowlist');
+$USER->suspended = 1;
+check(!service::authorised(), 'Suspended site administrator denied');
+$USER->suspended = 0;
+$USER->deleted = 1;
+check(!service::authorised(), 'Deleted site administrator denied');
+\core\session\manager::set_user(guest_user());
+check(!service::authorised(), 'Guest denied');
+\core\session\manager::set_user($student);
+blocked(fn() => service::launch($fake), 'Student denied', 'zoom_forbidden');
+$dashboard = new \local_web3talents\output\dashboard();
+$PAGE->set_context(context_system::instance());
+$PAGE->set_url(new moodle_url('/local/web3talents/index.php'));
+$renderer = $PAGE->get_renderer('core');
+check(!$dashboard->export_for_template($renderer)['canstarthost'], 'Dashboard hides host action from students');
+\core\session\manager::set_user(get_admin());
+$view = $dashboard->export_for_template($renderer);
+check($view['canstarthost'] && str_ends_with($view['zoomhosturl'], '/local/web3talents/zoom_host.php'),
+    'Dashboard exposes only safe Moodle launcher to admins, not a host credential');
+$html = $renderer->render_from_template('local_web3talents/dashboard', $view);
+check(str_contains($html, 'Start Zoom as host') && !str_contains($html, '?zak='), 'Host button rendered without Zoom token');
 blocked(fn() => service::launch($fake), 'HTTP denied before upstream request', 'zoom_httpsrequired');
 $CFG->wwwroot = 'https://fixture.invalid';
 $CFG->cookiesecure = true;
 $_SERVER['HTTPS'] = 'on';
 putenv('WEB3T_ZOOM_HOST_ENABLED=0');
-check(service::blocker() === 'zoom_disabled', 'Feature disabled by default');
+check(service::blocker() === 'zoom_disabled', 'Environment kill switch overrides database enable flag');
 putenv('WEB3T_ZOOM_HOST_ENABLED=1');
 putenv('WEB3T_ZOOM_CLIENT_SECRET=');
 check(service::blocker() === 'zoom_notconfigured', 'Missing credentials denied');
@@ -100,3 +147,6 @@ $fake->responses = [new RuntimeException('sensitive-upstream-details')];
 blocked(fn() => service::launch($fake), 'Upstream exception is sanitised', 'zoom_unavailable');
 unset_user_preference('local_web3talents_zoom_lastlaunch');
 echo "All synthetic Zoom checks passed; no external API requests were made.\n";
+} finally {
+    try { $transaction->rollback($rollback); } catch (RuntimeException $e) { if ($e !== $rollback) { throw $e; } }
+}

@@ -10,7 +10,10 @@
             <h2 id="w3t-admin-title">{{#str}}dashboard_welcome, local_web3talents{{/str}}</h2>
             <p class="text-muted">{{#str}}dashboard_guide, local_web3talents{{/str}}</p>
         </div>
-        {{#coursefound}}<a class="btn btn-outline-secondary" href="{{courseurl}}">{{#str}}dashboard_open_course, local_web3talents{{/str}} <span aria-hidden="true">↗</span></a>{{/coursefound}}
+        <div class="d-flex flex-wrap gap-2">
+            {{#canstarthost}}<a class="btn btn-primary" href="{{zoomhosturl}}">{{#str}}zoom_host, local_web3talents{{/str}}</a>{{/canstarthost}}
+            {{#coursefound}}<a class="btn btn-outline-secondary" href="{{courseurl}}">{{#str}}dashboard_open_course, local_web3talents{{/str}} <span aria-hidden="true">↗</span></a>{{/coursefound}}
+        </div>
     </header>
 
     {{^coursefound}}

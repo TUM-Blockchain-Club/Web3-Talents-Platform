@@ -23,7 +23,7 @@ $mode = ltrim($argv[1] ?? '--dashboard', '-');
 $pages = ['dashboard' => 'index.php', 'add-participant' => 'add_participant.php',
     'participants' => 'participant_setup.php', 'topics' => 'topic_rounds.php',
     'rooms' => 'room_assignments.php', 'applicants' => 'applicants.php',
-    'progress' => 'participant_progress.php'];
+    'progress' => 'participant_progress.php', 'zoom-host' => 'zoom_host.php'];
 if ($mode === 'rooms') {
     $fixturecourse = \local_web3talents\local\participation_service::get_configured_course();
     $times = ['timecreated' => time(), 'timemodified' => time()];
@@ -75,7 +75,8 @@ if ($mode === 'dashboard') {
     navigation_check($steps !== false && $setup !== false && $steps < $setup,
         'Weekly steps render before participant account setup');
 }
-if ($mode !== 'progress' && $mode !== 'course') {
+// These standalone pages do not load Moodle's full settings tree in the first place.
+if (!in_array($mode, ['progress', 'course', 'zoom-host'], true)) {
     $root = $PAGE->settingsnav->find('root', navigation_node::TYPE_SITE_ADMIN);
     navigation_check($root && $root->get('users') && $root->get('courses') && $root->get('server'),
         'Underlying Users, Courses and Server settings remain accessible');

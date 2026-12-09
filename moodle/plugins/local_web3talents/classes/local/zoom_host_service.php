@@ -3,24 +3,36 @@ namespace local_web3talents\local;
 
 defined('MOODLE_INTERNAL') || die();
 
-/** Delegation to one configured host, disabled unless explicitly provisioned. */
+/** Site-admin delegation to one configured host, disabled unless explicitly enabled. */
 class zoom_host_service {
     public static function configuration(): array {
         $config = [];
         foreach (['account_id', 'client_id', 'client_secret', 'host_id', 'meeting_id'] as $key) {
             $config[$key] = trim((string)getenv('WEB3T_ZOOM_' . strtoupper($key)));
         }
+        // Keep a complete environment override for existing deployments. Never mix credential sets.
+        if (count(array_filter($config)) > 0) {
+            return $config;
+        }
+        // Reuse the private Zoom connection; host delegation has its own enable switch.
+        $private = zoom_attendance_config::read();
+        foreach (array_keys($config) as $key) {
+            $config[$key] = trim((string)($private[$key] ?? ''));
+        }
         return $config;
+    }
+
+    public static function enabled(): bool {
+        $override = getenv('WEB3T_ZOOM_HOST_ENABLED');
+        return $override !== false && $override !== '' ? $override === '1'
+            : (bool)get_config('local_web3talents', 'zoom_host_enabled');
     }
 
     public static function authorised(): bool {
         global $USER;
-        $ids = array_filter(array_map('trim', explode(',', (string)getenv('WEB3T_ZOOM_ORGANISER_IDS'))),
-            static fn($id) => ctype_digit($id) && (int)$id > 0);
-        // Site admins also need explicit allowlisting. Email domains are not an authorisation boundary.
+        // All site administrators, but never teachers, mentors or delegated course managers.
         return isloggedin() && !isguestuser() && empty($USER->suspended) && empty($USER->deleted) &&
-            in_array((string)$USER->id, $ids, true) &&
-            has_capability('local/web3talents:manage', \local_web3talents_admin_context());
+            is_siteadmin($USER);
     }
 
     /** A safe UI string key, never credentials or upstream response details. */
@@ -30,7 +42,7 @@ class zoom_host_service {
         if (!is_https() || !$secure || empty($CFG->cookiesecure)) {
             return 'zoom_httpsrequired';
         }
-        if (getenv('WEB3T_ZOOM_HOST_ENABLED') !== '1') {
+        if (!self::enabled()) {
             return 'zoom_disabled';
         }
         foreach (self::configuration() as $value) {
