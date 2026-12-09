@@ -23,7 +23,7 @@ $mode = ltrim($argv[1] ?? '--dashboard', '-');
 $pages = ['dashboard' => 'index.php', 'add-participant' => 'add_participant.php',
     'participants' => 'participant_setup.php', 'topics' => 'topic_rounds.php',
     'rooms' => 'room_assignments.php', 'applicants' => 'applicants.php',
-    'progress' => 'participant_progress.php'];
+    'progress' => 'participant_progress.php', 'zoom-host' => 'zoom_host.php'];
 if ($mode === 'rooms') {
     $fixturecourse = \local_web3talents\local\participation_service::get_configured_course();
     $times = ['timecreated' => time(), 'timemodified' => time()];

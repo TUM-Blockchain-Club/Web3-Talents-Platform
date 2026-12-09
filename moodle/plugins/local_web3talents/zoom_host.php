@@ -6,6 +6,9 @@ use local_web3talents\local\zoom_host_service;
 
 require_login();
 require_capability('local/web3talents:manage', local_web3talents_admin_context());
+if (!zoom_host_service::authorised()) {
+    throw new moodle_exception('zoom_forbidden', 'local_web3talents');
+}
 $PAGE->set_context(local_web3talents_admin_context());
 $PAGE->set_url(new moodle_url('/local/web3talents/zoom_host.php'));
 $PAGE->set_pagelayout('admin');

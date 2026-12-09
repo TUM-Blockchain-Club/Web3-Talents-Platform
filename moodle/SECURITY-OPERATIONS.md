@@ -12,6 +12,14 @@ Moodle is the primary deployed application. The TypeScript reference apps have a
 - Passwords remain managed by Moodle's native hashing API. Never write plaintext passwords or replace hashes manually in SQL.
 - Password setup and password-reset links share `pwresettime`, currently 604800 seconds (7 days). Email copy derives its expiry from that setting. Before increasing this lifetime, invalidate records already expired under the old policy so they cannot become usable again. Moodle 5.2.5 invalidates older links when issuing a new reset token. Failed delivery does not restore superseded links; request a fresh link after correcting delivery.
 
+## Zoom host launch
+
+- All active Moodle **site administrators** may use the dashboard's Start Zoom as host action when enabled. Teachers, mentors, students and delegated managers are denied on the server, including direct requests. The former organiser-ID allowlist is no longer used.
+- Enable separately from attendance with Moodle CLI: `php admin/cli/cfg.php --component=local_web3talents --name=zoom_host_enabled --set=1`. Set `0` to disable. An explicitly set `WEB3T_ZOOM_HOST_ENABLED` environment value overrides this setting (only `1` enables it).
+- Credentials remain in the existing private `moodledata/web3talents-private/zoom-attendance.json`, outside the web root and Git. A complete `WEB3T_ZOOM_*` environment credential set can override it; partial environment sets fail closed rather than mixing credentials. Attendance's enable flag is unaffected.
+- Opening the dashboard or launcher page does not request a Zoom credential. Launch requires a CSRF-protected POST, secure cookies and HTTPS, verifies the pinned meeting and host, and sends a fresh host URL only in a no-store, no-referrer redirect. Audit logs contain no host URL or token.
+- Choose one admin to start the meeting. Other organisers should join normally and be promoted to co-host. Never forward a host URL.
+
 ## Safe upgrade procedure
 
 1. Read the official release notes and verify the downloaded archive against its official SHA-256 checksum. `fetch-moodle.sh` pins 5.2.5 and its checksum for new installations; it deliberately does not overwrite an existing source tree. Supply a verified `MOODLE_SHA256` when choosing another version.

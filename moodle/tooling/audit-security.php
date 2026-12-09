@@ -91,8 +91,8 @@ $result['integrations'] = ['tally_enabled'=>!empty($plugin->tally_enabled),
     'applicant_activation_emails_enabled'=>!empty($plugin->activation_emails_enabled),
     'smtp_password_configured'=>!empty($CFG->smtppass),
     'smtp_security'=>$CFG->smtpsecure ?? null,
-    'zoom_host_enabled'=>getenv('WEB3T_ZOOM_HOST_ENABLED') === '1',
-    'zoom_allowlist_nonempty'=>trim((string)getenv('WEB3T_ZOOM_ORGANISER_IDS')) !== ''];
+    'zoom_host_enabled'=>\local_web3talents\local\zoom_host_service::enabled(),
+    'zoom_host_access'=>'site_administrators_only'];
 $result['latest_cron_task_run'] = (int)$DB->get_field_sql('SELECT MAX(lastruntime) FROM {task_scheduled}');
 $result['task_run_history_count'] = $DB->count_records('task_log');
 $result['oldest_due_scheduled_task_age_seconds'] = max(0, time() - (int)$DB->get_field_sql('SELECT MIN(nextruntime) FROM {task_scheduled} WHERE disabled = 0 AND nextruntime > 0'));
