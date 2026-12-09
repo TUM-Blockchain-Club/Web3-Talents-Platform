@@ -105,7 +105,7 @@ $table->head = [
     get_string('session', 'local_web3talents'),
     get_string('session_date', 'local_web3talents'),
     get_string('your_availability', 'local_web3talents'),
-    get_string('notes', 'local_web3talents'),
+    get_string('mentor_notes', 'local_web3talents'),
     get_string('mentor_responses', 'local_web3talents'),
 ];
 

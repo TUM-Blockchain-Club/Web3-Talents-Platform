@@ -93,6 +93,7 @@ class mentor_grading_service {
         global $DB;
 
         $state = room_assignment_service::get_result_state($resultid);
+        self::require_assignment_admin((int)$state['result']->courseid, $actorid);
         room_mentor_service::validate_session($sessionid, (int)$state['result']->courseid);
         if (!empty($state['result']->sessionid) && (int)$state['result']->sessionid !== $sessionid) {
             throw new moodle_exception('room_mentor_wrong_session', 'local_web3talents');
@@ -162,6 +163,7 @@ class mentor_grading_service {
         global $DB;
 
         $state = $state ?? room_assignment_service::get_result_state($resultid);
+        self::require_assignment_admin((int)$state['result']->courseid, $actorid);
         room_mentor_service::validate_session($sessionid, (int)$state['result']->courseid);
         if (!empty($state['result']->sessionid) && (int)$state['result']->sessionid !== $sessionid) {
             throw new moodle_exception('room_mentor_wrong_session', 'local_web3talents');
@@ -430,6 +432,13 @@ class mentor_grading_service {
             }
         }
         return false;
+    }
+
+    /** Enforce room-assignment permissions in the service as well as the UI. */
+    private static function require_assignment_admin(int $courseid, int $actorid): void {
+        $context = \context_course::instance($courseid);
+        require_capability('local/web3talents:manage', $context, $actorid);
+        require_capability('local/web3talents:assignroommentors', $context, $actorid);
     }
 
     /**

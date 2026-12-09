@@ -140,6 +140,9 @@ $PAGE->requires->js(new moodle_url('/local/web3talents/mentor_grading.js'));
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('mentor_grading', 'local_web3talents'));
 echo html_writer::tag('p', get_string('mentor_grading_intro', 'local_web3talents'), ['class' => 'lead']);
+if ($canassign) {
+    echo html_writer::tag('p', get_string('mentor_grading_admin_help', 'local_web3talents'));
+}
 echo html_writer::div(get_string('mentor_grading_rubric', 'local_web3talents'), 'card card-body mb-4');
 
 echo local_web3talents_action_bar([
@@ -294,7 +297,7 @@ foreach ($visiblerooms as $roomstate) {
         get_string('partner_group', 'local_web3talents'),
         get_string('attendance_status', 'local_web3talents'),
         get_string('presentation_grade', 'local_web3talents'),
-        get_string('notes', 'local_web3talents'),
+        get_string('mentor_notes', 'local_web3talents'),
     ];
     foreach ($studentrows as $userid => $row) {
         $grade = $grades[$userid] ?? null;
@@ -313,7 +316,9 @@ foreach ($visiblerooms as $roomstate) {
                     false, ['class' => 'form-select', 'aria-label' => get_string('attendance_status', 'local_web3talents') . ': ' . fullname($row['user'])])
                 : s($attendanceoptions[$attendancerecord->status ?? ''] ?? get_string('attendance_unrecorded', 'local_web3talents')),
             html_writer::select($gradeoptions, "grade[{$userid}]", $grade ? number_format((float)$grade->grade, 1, '.', '') : -1, false, ['class' => 'form-select', 'aria-label' => get_string('presentation_grade', 'local_web3talents') . ': ' . fullname($row['user'])]),
-            html_writer::empty_tag('input', ['name' => "notes[{$userid}]", 'type' => 'text', 'class' => 'form-control', 'value' => $grade->notes ?? '']),
+            html_writer::empty_tag('input', ['name' => "notes[{$userid}]", 'type' => 'text', 'class' => 'form-control',
+                'aria-label' => get_string('mentor_notes', 'local_web3talents') . ': ' . fullname($row['user']),
+                'value' => $grade->notes ?? '']),
         ];
     }
     echo html_writer::div(html_writer::table($table), 'table-responsive');
