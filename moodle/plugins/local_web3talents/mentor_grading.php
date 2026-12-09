@@ -92,15 +92,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             throw new moodle_exception('error_unknown_room_result', 'local_web3talents');
         }
 
-        if ($action === 'assignmentor') {
-            require_capability('local/web3talents:manage', $coursecontext);
-            require_capability('local/web3talents:assignroommentors', $coursecontext);
-            $roomid = required_param('roomid', PARAM_INT);
-            $mentorid = required_param('mentorid', PARAM_INT);
-            mentor_grading_service::assign_mentor($sessionid, $resultid, $roomid, $mentorid, (int)$USER->id);
-            redirect(new moodle_url($url, ['sessionid' => $sessionid, 'resultid' => $resultid]), get_string('mentor_room_assignment_saved', 'local_web3talents'), null, \core\output\notification::NOTIFY_SUCCESS);
-        }
-
         if ($action === 'savegrades') {
             require_capability('local/web3talents:gradeassignedroom', $coursecontext);
             $roomid = required_param('roomid', PARAM_INT);
@@ -212,44 +203,6 @@ $attendance = participation_service::get_attendance_by_user($sessionid);
 $attendancestudents = $canattendance
     ? \local_web3talents\local\mentor_room_access::attendance_students($sessionid, (int)$USER->id) : [];
 $mentors = participation_service::get_mentors($course);
-$mentoroptions = [0 => get_string('unassigned', 'local_web3talents')];
-foreach ($mentors as $mentor) {
-    $mentoroptions[(int)$mentor->id] = fullname($mentor);
-}
-
-if ($canassign) {
-    echo $OUTPUT->box_start('generalbox mb-4');
-    echo $OUTPUT->heading(get_string('mentor_room_assignments_admin', 'local_web3talents'), 3);
-    echo html_writer::tag('p', s($sessions[$sessionid]->name) . ' · ' . userdate($sessions[$sessionid]->sessiondate),
-        ['class' => 'fw-bold']);
-    $assignmenttable = new html_table();
-    $assignmenttable->head = [
-        get_string('room', 'local_web3talents'),
-        get_string('mentor', 'local_web3talents'),
-        get_string('actions', 'local_web3talents'),
-    ];
-    foreach ($state['rooms'] as $roomstate) {
-        $roomid = (int)$roomstate['room']->id;
-        $assignment = $assignments[$roomid] ?? null;
-        $form = html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false), 'class' => 'd-flex gap-2']) .
-            html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'assignmentor']) .
-            html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sessionid', 'value' => $sessionid]) .
-            html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'resultid', 'value' => $resultid]) .
-            html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'roomid', 'value' => $roomid]) .
-            html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]) .
-            html_writer::select($mentoroptions, 'mentorid', $assignment->mentorid ?? 0, false, ['class' => 'form-select']) .
-            html_writer::tag('button', get_string('savechanges'), ['type' => 'submit', 'class' => 'btn btn-secondary btn-sm']) .
-            html_writer::end_tag('form');
-        $assignmenttable->data[] = [
-            s($roomstate['room']->roomname),
-            $assignment && isset($mentors[(int)$assignment->mentorid]) ? fullname($mentors[(int)$assignment->mentorid]) : get_string('unassigned', 'local_web3talents'),
-            $form,
-        ];
-    }
-    echo html_writer::table($assignmenttable);
-    echo $OUTPUT->box_end();
-}
-
 $visiblerooms = $canassign ? $state['rooms'] : mentor_grading_service::rooms_for_mentor($state, $assignments, (int)$USER->id);
 if (!$visiblerooms) {
     echo $OUTPUT->notification(get_string('no_assigned_mentor_room', 'local_web3talents'), \core\output\notification::NOTIFY_INFO);

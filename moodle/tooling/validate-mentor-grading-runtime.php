@@ -106,7 +106,7 @@ try {
     if ($rendergrading && !$renderadmin) {
         mentor_check(!str_contains($html, 'Back to admin dashboard')
             && !str_contains($html, '/local/web3talents/room_assignments.php')
-            && !str_contains($html, 'Administrators assign available mentors'),
+            && !str_contains($html, 'To assign or change room mentors'),
             'Mentor view hides admin navigation, room-management links and admin-only instructions');
         mentor_check(str_contains($html,'name="grade['.$student1.']"')
             && !str_contains($html,'name="grade['.$student3.']"')
@@ -115,8 +115,9 @@ try {
             && !str_contains($html,'name="attendance['.$student3.']"')
             && str_contains($html,'Save grades and attendance'), 'Mentor can mark attendance directly beside their own-room grades');
     } else if ($rendergrading && $renderadmin) {
-        mentor_check(str_contains($html, 'Back to admin dashboard') && str_contains($html, 'value="assignmentor"'),
-            'Admin retains the dashboard return link and room-assignment controls');
+        mentor_check(str_contains($html, 'Back to admin dashboard') && !str_contains($html, 'value="assignmentor"')
+            && !str_contains($html, 'name="mentorid"'),
+            'Admin grading retains dashboard navigation but no room-assignment editing');
         mentor_check(str_contains($html,'name="attendance['.$student3.']"')
             && !str_contains($html,'value="autoassign"')
             && !str_contains($html,'Auto-assign available mentors'), 'Admin grading includes attendance but no duplicate auto-assignment button');

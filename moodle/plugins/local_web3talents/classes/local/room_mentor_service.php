@@ -3,6 +3,26 @@ namespace local_web3talents\local;
 
 /** Generate final allocations and their session-specific mentors as one operation. */
 class room_mentor_service {
+    /** Manually edit a saved room's mentor using its bound presentation session. */
+    public static function assign(int $courseid, int $resultid, int $roundid, int $roomid,
+            int $mentorid, int $actorid): void {
+        global $DB;
+        $context = \context_course::instance($courseid);
+        require_capability('local/web3talents:manage', $context, $actorid);
+        require_capability('local/web3talents:assignroommentors', $context, $actorid);
+        $lock = \core\lock\lock_config::get_lock_factory('local_web3talents')
+            ->get_lock('room-mentors-course-' . $courseid, 10);
+        if (!$lock) { throw new \moodle_exception('team_draft_busy', 'local_web3talents'); }
+        try {
+            $result = $DB->get_record('local_w3t_room_result',
+                ['id' => $resultid, 'courseid' => $courseid, 'roundid' => $roundid]);
+            if (!$result) { throw new \moodle_exception('error_unknown_room_result', 'local_web3talents'); }
+            $sessionid = self::session_id($result);
+            self::validate_session($sessionid, $courseid);
+            mentor_grading_service::assign_mentor($sessionid, $resultid, $roomid, $mentorid, $actorid);
+        } finally { $lock->release(); }
+    }
+
     /** Fill vacant rooms using their saved presentation session, never a submitted session ID. */
     public static function fill_available(int $courseid, int $resultid, int $roundid, int $actorid): array {
         global $DB;

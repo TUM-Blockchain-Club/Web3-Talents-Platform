@@ -70,12 +70,19 @@ try {
     rmcheck(str_contains($panel, '1 room(s) have no active mentor'), 'Uncovered room flagged to admin');
     rmcheck(str_contains($panel, 'data-region="room-auto-assign-mentors"')
         && str_contains($panel, 'value="autoassignmentors"'), 'Room page offers admin auto-assignment');
+    rmcheck(str_contains($panel, 'data-region="room-mentor-editor"')
+        && str_contains($panel, 'value="assignmentor"') && str_contains($panel, 'name="mentorid"')
+        && !str_contains($panel, '/mentor_grading.php'), 'Admin room page contains manual mentor editor, not a detour to grading');
     foreach ([0, 8] as $i) {
         \core\session\manager::set_user($users[$i]);
         rmcheck(!str_contains(\local_web3talents\output\room_assignment_panel::render($state),
             'data-region="room-auto-assign-mentors"'), 'Non-admin cannot see room auto-assignment button');
         rmdenied(fn() => workflow::fill_available($course->id, $result->id, $round->id, $users[$i]->id),
             'Non-admin cannot submit room auto-assignment');
+        rmcheck(\local_web3talents\output\room_mentor_editor::render($state) === '',
+            'Non-admin cannot see manual mentor editor');
+        rmdenied(fn() => workflow::assign($course->id, $result->id, $round->id,
+            (int)reset($assigned)->roomid, $users[8]->id, $users[$i]->id), 'Non-admin cannot submit manual mentor assignment');
     }
     \core\session\manager::set_user($admin);
     rmdenied(fn() => workflow::fill_available(SITEID, $result->id, $round->id, $admin->id),
@@ -83,6 +90,19 @@ try {
     rmdenied(fn() => workflow::fill_available($course->id, $result->id, $round->id + 1, $admin->id),
         'Room action rejects a mismatched round');
     $roomid = (int)reset($assigned)->roomid;
+    rmdenied(fn() => workflow::assign(SITEID, $result->id, $round->id, $roomid, $users[8]->id, $admin->id),
+        'Manual assignment rejects foreign-course results');
+    rmdenied(fn() => workflow::assign($course->id, $result->id, $round->id + 1, $roomid, $users[8]->id, $admin->id),
+        'Manual assignment rejects mismatched rounds');
+    rmdenied(fn() => workflow::assign($course->id, $result->id, $round->id, -1, $users[8]->id, $admin->id),
+        'Manual assignment rejects a room outside the saved allocation');
+    $originalgroups = $DB->get_records('local_w3t_room_group', ['resultid' => $result->id], 'id');
+    workflow::assign($course->id, $result->id, $round->id, $roomid, 0, $admin->id);
+    rmcheck(!isset(grading::get_assignments_by_room($session->id, $result->id)[$roomid]), 'Admin can clear a room mentor');
+    workflow::assign($course->id, $result->id, $round->id, $roomid, $users[8]->id, $admin->id);
+    rmcheck((int)grading::get_assignments_by_room($session->id, $result->id)[$roomid]->mentorid === (int)$users[8]->id
+        && $originalgroups == $DB->get_records('local_w3t_room_group', ['resultid' => $result->id], 'id'),
+        'Admin assignment uses the saved session and leaves student teams unchanged');
     $placement = $DB->get_record('local_w3t_room_group', ['resultid' => $result->id, 'roomid' => $roomid], '*', IGNORE_MULTIPLE);
     $studentid = $DB->get_field('local_w3t_pmember', 'userid', ['pgroupid' => $placement->pgroupid]);
     \core\session\manager::set_user($DB->get_record('user', ['id' => $studentid]));
@@ -132,6 +152,8 @@ try {
         'Admin generation page renders session selector, availability counts and coverage warning');
     rmcheck(str_contains($page, 'data-region="room-auto-assign-mentors"'),
         'Full room page includes the auto-assignment form');
+    rmcheck(str_contains($page, 'data-region="room-mentor-editor"'),
+        'Full admin room page includes the manual mentor editor');
 } catch (\Throwable $e) {
     echo get_class($e) . ': ' . $e->getMessage() . PHP_EOL . $e->getTraceAsString() . PHP_EOL;
     throw $e;
