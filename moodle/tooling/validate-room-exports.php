@@ -46,16 +46,23 @@ try {
     $book = export_sheet($resultid);
     $sheet = $book->getActiveSheet();
     $data = $sheet->toArray(null, false, false, false);
-    $headers = array_values(array_filter($data, fn($row) => $row[0] === 'Breakout Room #'));
-    mentor_check($headers[0] === ['Breakout Room #', 'Person 1', 'Person 2', 'Person 3', 'Mentor', 'Mentor email'],
-        'Internal workbook preserves student columns and adds Mentor and Mentor email');
-    $roomrows = array_filter($data, fn($row) => $row[0] === 'Scope room 0');
-    mentor_check(count($roomrows) === 2, 'Mentor appears beside their room under every topic');
-    foreach ($roomrows as $offset => $row) {
-        mentor_check($row[4] === '=1+1 ' . $first->lastname && $row[5] === $first->email,
-            'Workbook maps mentor name and email to the correct room');
-        mentor_check($sheet->getCell([5, $offset + 1])->getDataType() === 's', 'Mentor name is stored as literal text');
-    }
+    $start = array_search('Mentors', array_column($data, 0), true);
+    mentor_check($start !== false && count($data) === $start + 4, 'A single mentor roster ends the workbook');
+    $topics = array_slice($data, 0, $start);
+    $headers = array_filter($topics, fn($row) => $row[0] === 'Breakout Room #');
+    mentor_check(count($headers) === 2 && !array_filter($headers,
+        fn($row) => $row !== ['Breakout Room #', 'Person 1', 'Person 2', 'Person 3']),
+        'Each topic has only room and participant columns');
+    $firstlabel = '=1+1 ' . $first->lastname;
+    mentor_check(!array_intersect([$firstlabel, fullname($second)], array_merge(...$topics)),
+        'Mentor names are not repeated beside the groups');
+    mentor_check(!array_intersect(array_merge($studentemails, [$first->email, $second->email]), array_merge(...$data)),
+        'Internal workbook contains no student or mentor email addresses');
+    mentor_check(array_slice($data[$start + 1], 0, 2) === ['Breakout Room #', 'Mentor']
+        && array_slice($data[$start + 2], 0, 2) === ['Scope room 0', $firstlabel]
+        && array_slice($data[$start + 3], 0, 2) === ['Scope room 1', fullname($second)],
+        'Mentors are listed once with their saved rooms');
+    mentor_check($sheet->getCell([2, $start + 3])->getDataType() === 's', 'Mentor name is stored as literal text');
     $book->disconnectWorksheets();
     $DB->set_field('user', 'firstname', $first->firstname, ['id' => $mentor1]);
 
@@ -80,9 +87,8 @@ try {
     mentor_check(count(exports::get_zoom_csv_rows($resultid)) === 5, 'Rooms without mentors still export all students');
     $book = export_sheet($resultid);
     $data = $book->getActiveSheet()->toArray(null, false, false, false);
-    foreach (array_filter($data, fn($row) => $row[0] === 'Scope room 1') as $row) {
-        mentor_check($row[4] === 'Mentor not assigned yet' && empty($row[5]), 'Workbook clearly flags an unassigned mentor');
-    }
+    mentor_check(array_slice(end($data), 0, 2) === ['Scope room 1', 'Mentor not assigned yet'],
+        'Mentor roster clearly flags an unassigned room');
     $book->disconnectWorksheets();
 } finally {
     try { $tx->rollback($rollback); } catch (RuntimeException $e) { if ($e !== $rollback) { throw $e; } }

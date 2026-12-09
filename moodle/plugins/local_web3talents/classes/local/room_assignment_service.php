@@ -354,8 +354,7 @@ class room_assignment_service {
     /**
      * Write internal room assignments to a temporary Excel workbook.
      *
-     * The layout matches the previous Web3 Talents internal export: one sheet titled
-     * Buddy Groups, grouped by topic, with room, participant and mentor columns.
+     * The Buddy Groups sheet lists participants by topic, then mentors by room.
      *
      * @param int $resultid Result id.
      * @param int|null $requestedby User id to log as downloader, or null to avoid logging.
@@ -368,9 +367,7 @@ class room_assignment_service {
         $state = $state ?? self::get_result_state($resultid);
         $mentors = room_mentor_service::contacts($state['result']);
         $personcolumncount = self::internal_export_person_column_count($state);
-        $mentorcolumn = $personcolumncount + 2;
-        $emailcolumn = $personcolumncount + 3;
-        $exportcolumncount = $emailcolumn;
+        $exportcolumncount = $personcolumncount + 1;
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Buddy Groups');
@@ -399,10 +396,6 @@ class room_assignment_service {
                 $sheet->setCellValue([++$col, $row], 'Person ' . $i);
                 self::internal_excel_header_cell($sheet, $col, $row);
             }
-            foreach ([$mentorcolumn => 'Mentor', $emailcolumn => 'Mentor email'] as $column => $label) {
-                $sheet->setCellValue([$column, $row], $label);
-                self::internal_excel_header_cell($sheet, $column, $row);
-            }
             $row++;
 
             foreach ($state['rooms'] as $roomstate) {
@@ -426,13 +419,6 @@ class room_assignment_service {
                             \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                         self::internal_excel_body_cell($sheet, $i + 2, $row);
                     }
-                    $mentor = $mentors[$roomstate['room']->id] ?? null;
-                    foreach ([$mentorcolumn => $mentor ? fullname($mentor) : get_string('room_mentor_unassigned', 'local_web3talents'),
-                            $emailcolumn => $mentor ? $mentor->email : ''] as $column => $value) {
-                        $sheet->setCellValueExplicit([$column, $row], $value,
-                            \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-                        self::internal_excel_body_cell($sheet, $column, $row);
-                    }
                     $row++;
                 }
             }
@@ -441,8 +427,25 @@ class room_assignment_service {
         }
 
         self::internal_excel_set_column_widths($sheet, $state, $personcolumncount);
-        $sheet->getColumnDimensionByColumn($mentorcolumn)->setWidth(40);
-        $sheet->getColumnDimensionByColumn($emailcolumn)->setWidth(48);
+        self::internal_excel_merged_row($sheet, $row++, 2, 'Mentors', 'topic', '534478');
+        foreach ([1 => 'Breakout Room #', 2 => 'Mentor'] as $column => $label) {
+            $sheet->setCellValue([$column, $row], $label);
+            self::internal_excel_header_cell($sheet, $column, $row);
+        }
+        $row++;
+        $namecolumn = $sheet->getColumnDimensionByColumn(2);
+        foreach ($state['rooms'] as $roomstate) {
+            $room = $roomstate['room'];
+            $mentor = $mentors[$room->id] ?? null;
+            $name = $mentor ? fullname($mentor) : get_string('room_mentor_unassigned', 'local_web3talents');
+            $sheet->setCellValueExplicit([1, $row], (string)self::format_room_number($room->roomname),
+                \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit([2, $row], $name, \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            self::internal_excel_body_cell($sheet, 1, $row, 'center');
+            self::internal_excel_body_cell($sheet, 2, $row);
+            $namecolumn->setWidth(max($namecolumn->getWidth(), min(52, ceil(\core_text::strlen($name) * 1.35) + 5)));
+            $row++;
+        }
 
         make_temp_directory('local_web3talents/exports');
         $filepath = $CFG->tempdir . '/local_web3talents/exports/' . uniqid('internal-room-assignments-', true) . '.xlsx';
