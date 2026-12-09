@@ -52,9 +52,10 @@ try {
         && !array_filter(array_merge(...array_slice($data, $start - 3, 3)), fn($value) => $value !== null),
         'Three blank rows separate the team and mentor sections on the same sheet');
     $top = $sheet->getStyle([1, $start + 1])->getBorders();
+    $topcorner = $top->getTop()->getBorderStyle() === 'medium' && $top->getLeft()->getBorderStyle() === 'medium';
     $bottom = $sheet->getStyle([2, count($data)])->getBorders();
-    mentor_check($top->getTop()->getBorderStyle() === 'medium' && $top->getLeft()->getBorderStyle() === 'medium'
-        && $bottom->getBottom()->getBorderStyle() === 'medium' && $bottom->getRight()->getBorderStyle() === 'medium',
+    mentor_check($topcorner && $bottom->getBottom()->getBorderStyle() === 'medium'
+        && $bottom->getRight()->getBorderStyle() === 'medium',
         'One outer border encloses the mentor heading through the last room');
     $topics = array_slice($data, 0, $start);
     $headers = array_filter($topics, fn($row) => $row[0] === 'Breakout Room #');
