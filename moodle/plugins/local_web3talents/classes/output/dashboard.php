@@ -53,6 +53,11 @@ class dashboard implements renderable, templatable {
             $this->link('/local/web3talents/topic_rounds.php', 'dashboard_topics_title', 'dashboard_topics_help'),
             $this->link('/local/web3talents/room_assignments.php', 'dashboard_rooms_title', 'dashboard_rooms_help'),
         ];
+        $canstarthost = \local_web3talents\local\zoom_host_service::authorised()
+            && \local_web3talents\local\zoom_host_service::enabled();
+        if ($canstarthost) {
+            $weeklylinks[] = $this->link('/local/web3talents/zoom_host.php', 'zoom_host');
+        }
         foreach ($weeklylinks as $index => &$link) {
             $link['step'] = $index + 1;
         }
@@ -90,8 +95,7 @@ class dashboard implements renderable, templatable {
 
         return [
             'enabled' => $enabled,
-            'canstarthost' => \local_web3talents\local\zoom_host_service::authorised()
-                && \local_web3talents\local\zoom_host_service::enabled(),
+            'canstarthost' => $canstarthost,
             'zoomhosturl' => (new \moodle_url('/local/web3talents/zoom_host.php'))->out(false),
             'setupcards' => $setupcards,
             'addparticipanturl' => (new \moodle_url('/local/web3talents/add_participant.php'))->out(false),

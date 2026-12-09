@@ -49,7 +49,6 @@ $string['tally_waiting'] = 'No submissions received yet. Existing Tally submissi
 $string['zoom_host'] = 'Start Zoom as host';
 $string['privacy:metadata:zoom_lastlaunch'] = 'Time of the last Zoom host-link request, used to limit repeated requests.';
 $string['zoom_dashboard_help'] = 'Open the weekly meeting using the shared Zoom host account.';
-$string['zoom_host_help'] = 'For Moodle site administrators only. This opens the existing meeting as the shared Zoom host, not as your personal Zoom account. Choose one administrator to start the session; other organisers should join normally and be made co-hosts. Never copy or forward the host link. Your request is recorded in the admin audit log.';
 $string['zoom_httpsrequired'] = 'Host access is not available yet: Moodle must use HTTPS with secure session cookies. No Zoom host credential has been requested.';
 $string['zoom_disabled'] = 'Host access has not been enabled by the site operator yet.';
 $string['zoom_notconfigured'] = 'The Zoom connection or recurring meeting has not been configured. Contact the site operator.';

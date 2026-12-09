@@ -112,19 +112,33 @@ $dashboard = new \local_web3talents\output\dashboard();
 $PAGE->set_context(context_system::instance());
 $PAGE->set_url(new moodle_url('/local/web3talents/index.php'));
 $renderer = $PAGE->get_renderer('core');
-check(!$dashboard->export_for_template($renderer)['canstarthost'], 'Dashboard hides host action from students');
+$studentview = $dashboard->export_for_template($renderer);
+check(!$studentview['canstarthost'] && count($studentview['weeklylinks']) === 2,
+    'Dashboard omits the host step for students');
 \core\session\manager::set_user(get_admin());
 $view = $dashboard->export_for_template($renderer);
 check($view['canstarthost'] && str_ends_with($view['zoomhosturl'], '/local/web3talents/zoom_host.php'),
     'Dashboard exposes only safe Moodle launcher to admins, not a host credential');
+check(array_column($view['weeklylinks'], 'step') === [1, 2, 3]
+    && $view['weeklylinks'][2]['url'] === $view['zoomhosturl']
+    && $view['weeklylinks'][2]['description'] === '', 'Host launcher is step 3 without a description');
 $html = $renderer->render_from_template('local_web3talents/dashboard', $view);
-check(str_contains($html, 'Start Zoom as host') && !str_contains($html, '?zak='), 'Host button rendered without Zoom token');
+check(substr_count($html, $view['zoomhosturl']) === 1 && !str_contains($html, '?zak='),
+    'Host action renders once without a Zoom token');
+$dom = new DOMDocument();
+@$dom->loadHTML($html);
+$xpath = new DOMXPath($dom);
+check($xpath->query('//header//a[contains(@href, "zoom_host.php")]')->length === 0
+    && $xpath->query('//li[contains(@class, "w3t-admin-step")][3]//a[contains(@href, "zoom_host.php")]')->length === 1,
+    'Host action renders in the third workflow card, not the header');
 blocked(fn() => service::launch($fake), 'HTTP denied before upstream request', 'zoom_httpsrequired');
 $CFG->wwwroot = 'https://fixture.invalid';
 $CFG->cookiesecure = true;
 $_SERVER['HTTPS'] = 'on';
 putenv('WEB3T_ZOOM_HOST_ENABLED=0');
 check(service::blocker() === 'zoom_disabled', 'Environment kill switch overrides database enable flag');
+check(count($dashboard->export_for_template($renderer)['weeklylinks']) === 2,
+    'Disabled host feature omits step 3');
 putenv('WEB3T_ZOOM_HOST_ENABLED=1');
 putenv('WEB3T_ZOOM_CLIENT_SECRET=');
 check(service::blocker() === 'zoom_notconfigured', 'Missing credentials denied');
