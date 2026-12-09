@@ -51,9 +51,7 @@ class room_assignment_panel {
                 ['class' => 'text-muted mt-2']);
             $html .= \html_writer::end_tag('form');
         }
-        $html .= \html_writer::link(new \moodle_url('/local/web3talents/mentor_grading.php',
-            ['resultid' => $state['result']->id] + ($sessionid ? ['sessionid' => $sessionid] : [])),
-            get_string('room_mentors_manage', 'local_web3talents'), ['class' => 'btn btn-secondary mb-3']);
+        $html .= room_mentor_editor::render($state);
         $options = [];
         foreach ($state['rooms'] as $roomstate) {
             $options[(int)$roomstate['room']->id] = $roomstate['room']->roomname;
