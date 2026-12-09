@@ -48,6 +48,14 @@ try {
     $data = $sheet->toArray(null, false, false, false);
     $start = array_search('Mentors', array_column($data, 0), true);
     mentor_check($start !== false && count($data) === $start + 4, 'A single mentor roster ends the workbook');
+    mentor_check($book->getSheetCount() === 1 && $start >= 3
+        && !array_filter(array_merge(...array_slice($data, $start - 3, 3)), fn($value) => $value !== null),
+        'Three blank rows separate the team and mentor sections on the same sheet');
+    $top = $sheet->getStyle([1, $start + 1])->getBorders();
+    $bottom = $sheet->getStyle([2, count($data)])->getBorders();
+    mentor_check($top->getTop()->getBorderStyle() === 'medium' && $top->getLeft()->getBorderStyle() === 'medium'
+        && $bottom->getBottom()->getBorderStyle() === 'medium' && $bottom->getRight()->getBorderStyle() === 'medium',
+        'One outer border encloses the mentor heading through the last room');
     $topics = array_slice($data, 0, $start);
     $headers = array_filter($topics, fn($row) => $row[0] === 'Breakout Room #');
     mentor_check(count($headers) === 2 && !array_filter($headers,

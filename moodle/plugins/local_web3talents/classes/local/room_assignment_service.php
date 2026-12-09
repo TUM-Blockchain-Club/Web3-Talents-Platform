@@ -427,6 +427,9 @@ class room_assignment_service {
         }
 
         self::internal_excel_set_column_widths($sheet, $state, $personcolumncount);
+        // Leave two extra empty rows beyond the usual single-row gap between team boxes.
+        $row += 2;
+        $mentorstart = $row;
         self::internal_excel_merged_row($sheet, $row++, 2, 'Mentors', 'topic', '534478');
         foreach ([1 => 'Breakout Room #', 2 => 'Mentor'] as $column => $label) {
             $sheet->setCellValue([$column, $row], $label);
@@ -446,6 +449,11 @@ class room_assignment_service {
             $namecolumn->setWidth(max($namecolumn->getWidth(), min(52, ceil(\core_text::strlen($name) * 1.35) + 5)));
             $row++;
         }
+        $sheet->getStyle([1, $mentorstart, 2, $row - 1])->applyFromArray(['borders' => [
+            'outline' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_MEDIUM,
+                'color' => ['rgb' => '534478']],
+            'inside' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_NONE],
+        ]]);
 
         make_temp_directory('local_web3talents/exports');
         $filepath = $CFG->tempdir . '/local_web3talents/exports/' . uniqid('internal-room-assignments-', true) . '.xlsx';
