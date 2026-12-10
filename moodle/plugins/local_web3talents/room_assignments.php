@@ -239,19 +239,22 @@ if (!$sessionoptions) {
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'generate']);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'roundid', 'value' => $selectedround->id]);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
-    $settingsattrs = ['class' => 'mb-3', 'id' => 'room-generation-settings'];
-    if (!$selectedsessionid) {
-        $settingsattrs['open'] = 'open';
-    }
-    echo html_writer::tag('button', $generatelabel, ['type' => 'submit', 'class' => 'btn btn-primary btn-lg mb-3']);
-    echo html_writer::start_tag('details', $settingsattrs);
-    echo html_writer::tag('summary', get_string('room_generation_settings', 'local_web3talents'), ['class' => 'mb-2']);
+    echo html_writer::start_tag('fieldset', ['class' => 'mb-3', 'id' => 'room-generation-settings']);
+    echo html_writer::tag('legend', get_string('room_generation_settings', 'local_web3talents'), ['class' => 'h5 mb-2']);
+    echo html_writer::start_div('row g-2');
+    echo html_writer::start_div('col-12 col-md-8');
     echo html_writer::label(get_string('session', 'local_web3talents'), 'mentor-sessionid');
     echo html_writer::select($sessionoptions, 'sessionid', $selectedsessionid,
-        ['' => get_string('choosedots')], ['id' => 'mentor-sessionid', 'class' => 'form-select mb-2', 'required' => 'required']);
+        ['' => get_string('choosedots')], ['id' => 'mentor-sessionid', 'class' => 'form-select', 'required' => 'required']);
+    echo html_writer::end_div();
+    echo html_writer::start_div('col-12 col-md-4');
     echo html_writer::label(get_string('room_count', 'local_web3talents'), 'roomcount');
-    echo html_writer::empty_tag('input', ['id' => 'roomcount', 'name' => 'roomcount', 'type' => 'number', 'min' => 1, 'class' => 'form-control mb-2', 'value' => $existingresult->roomcount ?? $recommendedroomcount]);
-    echo html_writer::end_tag('details');
+    echo html_writer::empty_tag('input', ['id' => 'roomcount', 'name' => 'roomcount', 'type' => 'number', 'min' => 1,
+        'class' => 'form-control', 'value' => $existingresult->roomcount ?? $recommendedroomcount]);
+    echo html_writer::end_div();
+    echo html_writer::end_div();
+    echo html_writer::end_tag('fieldset');
+    echo html_writer::tag('button', $generatelabel, ['type' => 'submit', 'class' => 'btn btn-primary btn-lg']);
     echo html_writer::end_tag('form');
 }
 

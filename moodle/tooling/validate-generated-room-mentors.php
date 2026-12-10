@@ -154,11 +154,11 @@ try {
     @$doc->loadHTML($page);
     $xpath = new DOMXPath($doc);
     $form = '//form[@id="room-generation" and @method="post" and not(ancestor::details)]';
-    $settings = $form . '/details[not(@open)]';
+    $settings = $form . '/fieldset[@id="room-generation-settings"]';
     rmcheck($xpath->query($form . '/button[@type="submit" and normalize-space(.)="Regenerate rooms"]')->length === 1 &&
-        $xpath->query($settings . '/select[@name="sessionid"]/option[@selected and @value="' . $other->id . '"]')->length === 1 &&
-        $xpath->query($settings . '/input[@name="roomcount" and @value="2"]')->length === 1,
-        'Regeneration is primary and keeps the saved settings in a collapsed section');
+        $xpath->query($settings . '//select[@name="sessionid" and not(ancestor::details)]/option[@selected and @value="' . $other->id . '"]')->length === 1 &&
+        $xpath->query($settings . '//input[@name="roomcount" and @value="2" and not(ancestor::details)]')->length === 1,
+        'Regeneration is primary and its saved session and room count are always visible');
     $details = '//details[@id="room-details" and not(@open)]';
     rmcheck($xpath->query($details . '//*[@id="room-assignment-panel"]')->length === 1 &&
         $xpath->query($details . '//a[contains(@href, "downloadinternal")]')->length === 1,
