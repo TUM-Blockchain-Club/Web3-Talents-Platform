@@ -50,8 +50,8 @@ class dashboard implements renderable, templatable {
         $course = $DB->get_record('course', ['shortname' => $shortname], 'id, fullname, shortname, category');
 
         $weeklylinks = [
-            $this->link('/local/web3talents/topic_rounds.php', 'dashboard_topics_title', 'dashboard_topics_help'),
-            $this->link('/local/web3talents/room_assignments.php', 'dashboard_rooms_title', 'dashboard_rooms_help'),
+            $this->link('/local/web3talents/topic_rounds.php', 'dashboard_topics_title'),
+            $this->link('/local/web3talents/room_assignments.php', 'dashboard_rooms_title'),
         ];
         $canstarthost = \local_web3talents\local\zoom_host_service::authorised()
             && \local_web3talents\local\zoom_host_service::enabled();

@@ -74,6 +74,17 @@ if ($mode === 'dashboard') {
     $setup = strpos($html, 'id="w3t-setup-title"');
     navigation_check($steps !== false && $setup !== false && $steps < $setup,
         'Weekly steps render before participant account setup');
+    navigation_check(!str_contains($html, 'Manage your cohort') && !str_contains($html, 'Running a session?')
+        && !str_contains($html, 'Follow these steps in order'), 'Dashboard omits redundant introductory copy');
+    $doc = new DOMDocument();
+    @$doc->loadHTML($html);
+    $xpath = new DOMXPath($doc);
+    $cards = $xpath->query('//li[contains(@class, "w3t-admin-step")]');
+    navigation_check($cards->length >= 2, 'Weekly action cards remain visible');
+    foreach ($cards as $card) {
+        navigation_check($xpath->query('.//a[@href]', $card)->length === 1
+            && $xpath->query('.//p', $card)->length === 1, 'Each weekly card has its step number and action only');
+    }
 }
 // These standalone pages do not load Moodle's full settings tree in the first place.
 if (!in_array($mode, ['progress', 'course', 'zoom-host'], true)) {
