@@ -17,6 +17,19 @@ $transaction=$DB->start_delegated_transaction();
 $rollback=new RuntimeException('Intentional isolated fixture rollback');
 try {
     require(__DIR__ . '/mentor-room-test-fixture.php');
+    $lecturesession = attendance::create_session($course->id, 'Fixture lecture', time(), '', $admin);
+    mentor_denied(fn() => grading::save_grade($lecturesession->id, $resultid, $room1, $student1, 4, '', $admin),
+        'An administrator cannot write a lecture grade');
+    if (in_array('--lecture', $argv, true)) {
+        \core\session\manager::set_user(get_admin());
+        $_SERVER['REQUEST_METHOD'] = 'GET';
+        $_GET = ['sessionid' => $lecturesession->id];
+        ob_start(); require($CFG->dirroot . '/local/web3talents/mentor_grading.php'); $html = ob_get_clean();
+        mentor_check(str_contains($html, get_string('lecture_attendance_only', 'local_web3talents'))
+            && !str_contains($html, 'value="savegrades"') && str_contains($html, 'participation.php?sessionid=' . $lecturesession->id),
+            'An old lecture grading link offers attendance without a grade form');
+        return;
+    }
     $originalassignments = grading::get_assignments_by_room($sessionid, $resultid);
     mentor_denied(fn() => grading::assign_mentor($sessionid, $resultid, $room2, $mentor1, $mentor1),
         'Mentor cannot assign themselves to another room through the service');

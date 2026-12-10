@@ -24,6 +24,17 @@ $pages = ['dashboard' => 'index.php', 'add-participant' => 'add_participant.php'
     'participants' => 'participant_setup.php', 'buddy-groups' => 'buddy_groups.php', 'topics' => 'topic_rounds.php',
     'rooms' => 'room_assignments.php', 'applicants' => 'applicants.php',
     'progress' => 'participant_progress.php', 'zoom-host' => 'zoom_host.php'];
+if ($mode === 'buddy-groups') {
+    $fixturecourse = \local_web3talents\local\topic_round_service::get_configured_course();
+    \local_web3talents\local\topic_round_service::create_partner_set($fixturecourse->id, 'Active buddy group fixture');
+}
+if ($mode === 'progress') {
+    $fixturecourse = \local_web3talents\local\participation_service::get_configured_course();
+    $lecture = \local_web3talents\local\participation_service::create_session($fixturecourse->id,
+        'Topic 1 Lecture', time(), '', get_admin()->id);
+    $presentation = \local_web3talents\local\participation_service::create_session($fixturecourse->id,
+        'Topic 1 Presentations', time() + WEEKSECS, '', get_admin()->id);
+}
 if ($mode === 'rooms') {
     $fixturecourse = \local_web3talents\local\participation_service::get_configured_course();
     $times = ['timecreated' => time(), 'timemodified' => time()];
@@ -101,13 +112,28 @@ if ($mode === 'dashboard') {
     }
 } else if ($mode === 'buddy-groups') {
     navigation_check(str_contains($html, 'team_drafts.php') && str_contains($html, 'value="createpartnerset"')
-        && !str_contains($html, 'value="createround"'), 'Buddy groups page offers drafts and manual setup only');
+        && !str_contains($html, 'value="createround"') && !str_contains($html, 'topic_rounds.php'),
+        'Active buddy groups offer team setup without a poll shortcut');
+} else if ($mode === 'progress') {
+    navigation_check($PAGE->pagelayout === 'admin' && $PAGE->context->contextlevel === CONTEXT_SYSTEM,
+        'Participant progress opens in plugin administration');
+    navigation_check(str_contains($html, 'participation.php?sessionid=' . $lecture->id . '"') &&
+        !str_contains($html, 'mentor_grading.php?sessionid=' . $lecture->id . '"') &&
+        str_contains($html, 'mentor_grading.php?sessionid=' . $presentation->id . '"'),
+        'Lecture columns open attendance and presentation columns open grading');
+    $rows = \local_web3talents\local\participant_progress_service::summarise([1 => (object)['id' => 1]],
+        [$lecture->id => $lecture, $presentation->id => $presentation],
+        [(object)['userid' => 1, 'sessionid' => $lecture->id, 'status' => 'present']],
+        [(object)['userid' => 1, 'sessionid' => $lecture->id, 'grade' => 0],
+         (object)['userid' => 1, 'sessionid' => $presentation->id, 'grade' => 5.5]]);
+    navigation_check($rows[1]['average'] === 5.5 && count($rows[1]['grades']) === 1 &&
+        $rows[1]['attendance'][$lecture->id] === 'present', 'Lecture attendance is retained and lecture scores are excluded');
 } else if ($mode === 'topics') {
     navigation_check(str_contains($html, get_string('no_active_partner_set', 'local_web3talents'))
         && !str_contains($html, 'value="createround"'), 'No poll can open until buddy groups are active');
 }
 // These standalone pages do not load Moodle's full settings tree in the first place.
-if (!in_array($mode, ['progress', 'course', 'zoom-host'], true)) {
+if (!in_array($mode, ['course', 'zoom-host'], true)) {
     $root = $PAGE->settingsnav->find('root', navigation_node::TYPE_SITE_ADMIN);
     navigation_check($root && $root->get('users') && $root->get('courses') && $root->get('server'),
         'Underlying Users, Courses and Server settings remain accessible');

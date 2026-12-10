@@ -80,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $roundid = required_param('roundid', PARAM_INT);
             room_mentor_service::assign((int)$course->id, required_param('resultid', PARAM_INT), $roundid,
                 required_param('roomid', PARAM_INT), required_param('mentorid', PARAM_INT), (int)$USER->id);
-            redirect(new moodle_url($url, ['roundid' => $roundid]),
+            redirect(new moodle_url($url, ['roundid' => $roundid, 'showdetails' => 1]),
                 get_string('mentor_room_assignment_saved', 'local_web3talents'), null,
                 \core\output\notification::NOTIFY_SUCCESS);
         }
@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $resultid = required_param('resultid', PARAM_INT);
             $roundid = required_param('roundid', PARAM_INT);
             $counts = room_mentor_service::fill_available((int)$course->id, $resultid, $roundid, (int)$USER->id);
-            redirect(new moodle_url($url, ['roundid' => $roundid]),
+            redirect(new moodle_url($url, ['roundid' => $roundid, 'showdetails' => 1]),
                 get_string('mentor_rooms_auto_assigned', 'local_web3talents', $counts), null,
                 \core\output\notification::NOTIFY_SUCCESS);
         }
@@ -151,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new moodle_exception('error_unknown_room_result', 'local_web3talents');
             }
             room_assignment_service::move_group($resultid, $pgroupid, $targetroomid);
-            redirect(new moodle_url($url, ['roundid' => $roundid]), get_string('room_group_moved', 'local_web3talents'), null, \core\output\notification::NOTIFY_SUCCESS);
+            redirect(new moodle_url($url, ['roundid' => $roundid, 'showdetails' => 1]), get_string('room_group_moved', 'local_web3talents'), null, \core\output\notification::NOTIFY_SUCCESS);
         }
     } catch (Throwable $exception) {
         redirect($url, $exception->getMessage(), null, \core\output\notification::NOTIFY_ERROR);
@@ -218,6 +218,43 @@ if ($viewingpast) {
     );
 }
 
+$groups = $DB->get_records('local_w3t_pgroup', ['partnersetid' => $selectedround->partnersetid]);
+$topics = $DB->get_records('local_w3t_topic', ['roundid' => $selectedround->id]);
+$recommendedroomcount = max(1, (int)ceil(count($groups) / max(1, count($topics))));
+$existingresult = room_assignment_service::get_latest_result((int)$selectedround->id);
+$selectedsessionid = room_mentor_service::default_session_id((int)$course->id,
+    $existingresult ?: (object)['courseid' => $course->id, 'roundid' => $selectedround->id, 'sessionid' => 0]);
+$sessionoptions = [];
+foreach (\local_web3talents\local\participation_service::get_mentor_sessions((int)$course->id) as $session) {
+    $available = count(mentor_grading_service::get_available_mentors($course, (int)$session->id));
+    $sessionoptions[$session->id] = $session->name . ' · ' . userdate($session->sessiondate)
+        . ' · ' . get_string('room_mentors_available_count', 'local_web3talents', $available);
+}
+
+$generatelabel = get_string($existingresult ? 'regenerate_rooms' : 'generate_rooms', 'local_web3talents');
+if (!$sessionoptions) {
+    echo html_writer::div(get_string('room_session_needed', 'local_web3talents'), 'mt-3');
+} else {
+    echo html_writer::start_tag('form', ['class' => 'mb-4', 'id' => 'room-generation', 'method' => 'post', 'action' => $url->out(false)]);
+    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'generate']);
+    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'roundid', 'value' => $selectedround->id]);
+    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
+    $settingsattrs = ['class' => 'mb-3', 'id' => 'room-generation-settings'];
+    if (!$selectedsessionid) {
+        $settingsattrs['open'] = 'open';
+    }
+    echo html_writer::tag('button', $generatelabel, ['type' => 'submit', 'class' => 'btn btn-primary btn-lg mb-3']);
+    echo html_writer::start_tag('details', $settingsattrs);
+    echo html_writer::tag('summary', get_string('room_generation_settings', 'local_web3talents'), ['class' => 'mb-2']);
+    echo html_writer::label(get_string('session', 'local_web3talents'), 'mentor-sessionid');
+    echo html_writer::select($sessionoptions, 'sessionid', $selectedsessionid,
+        ['' => get_string('choosedots')], ['id' => 'mentor-sessionid', 'class' => 'form-select mb-2', 'required' => 'required']);
+    echo html_writer::label(get_string('room_count', 'local_web3talents'), 'roomcount');
+    echo html_writer::empty_tag('input', ['id' => 'roomcount', 'name' => 'roomcount', 'type' => 'number', 'min' => 1, 'class' => 'form-control mb-2', 'value' => $existingresult->roomcount ?? $recommendedroomcount]);
+    echo html_writer::end_tag('details');
+    echo html_writer::end_tag('form');
+}
+
 $pastoptions = [];
 foreach ($rounds as $round) {
     if ((int)$round->id !== (int)$latestround->id) {
@@ -241,39 +278,6 @@ if ($pastoptions) {
     echo html_writer::end_tag('details');
 }
 
-$groups = $DB->get_records('local_w3t_pgroup', ['partnersetid' => $selectedround->partnersetid]);
-$topics = $DB->get_records('local_w3t_topic', ['roundid' => $selectedround->id]);
-$recommendedroomcount = max(1, (int)ceil(count($groups) / max(1, count($topics))));
-$existingresult = room_assignment_service::get_latest_result((int)$selectedround->id);
-$selectedsessionid = room_mentor_service::default_session_id((int)$course->id,
-    $existingresult ?: (object)['courseid' => $course->id, 'roundid' => $selectedround->id, 'sessionid' => 0]);
-$sessionoptions = [];
-foreach (\local_web3talents\local\participation_service::get_mentor_sessions((int)$course->id) as $session) {
-    $available = count(mentor_grading_service::get_available_mentors($course, (int)$session->id));
-    $sessionoptions[$session->id] = $session->name . ' · ' . userdate($session->sessiondate)
-        . ' · ' . get_string('room_mentors_available_count', 'local_web3talents', $available);
-}
-
-$generatelabel = get_string($existingresult ? 'regenerate_rooms' : 'generate_rooms', 'local_web3talents');
-echo html_writer::start_tag('details', ['class' => 'border rounded p-3 mb-4', 'id' => 'room-generation']);
-echo html_writer::tag('summary', $generatelabel, ['class' => 'fw-bold']);
-if (!$sessionoptions) {
-    echo html_writer::div(get_string('room_session_needed', 'local_web3talents'), 'mt-3');
-} else {
-    echo html_writer::start_tag('form', ['class' => 'mt-3', 'method' => 'post', 'action' => $url->out(false)]);
-    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'generate']);
-    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'roundid', 'value' => $selectedround->id]);
-    echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
-    echo html_writer::label(get_string('session', 'local_web3talents'), 'mentor-sessionid');
-    echo html_writer::select($sessionoptions, 'sessionid', $selectedsessionid,
-        ['' => get_string('choosedots')], ['id' => 'mentor-sessionid', 'class' => 'form-select mb-2', 'required' => 'required']);
-    echo html_writer::label(get_string('room_count', 'local_web3talents'), 'roomcount');
-    echo html_writer::empty_tag('input', ['id' => 'roomcount', 'name' => 'roomcount', 'type' => 'number', 'min' => 1, 'class' => 'form-control mb-2', 'value' => $recommendedroomcount]);
-    echo html_writer::tag('button', $generatelabel, ['type' => 'submit', 'class' => 'btn btn-primary']);
-    echo html_writer::end_tag('form');
-}
-echo html_writer::end_tag('details');
-
 $result = $existingresult;
 if (!$result) {
     echo $OUTPUT->notification(get_string('no_room_result', 'local_web3talents'), \core\output\notification::NOTIFY_INFO);
@@ -283,6 +287,12 @@ if (!$result) {
 
 $state = room_assignment_service::get_result_state((int)$result->id);
 
+$detailsattrs = ['id' => 'room-details', 'class' => 'border rounded p-3 mb-4'];
+if (optional_param('showdetails', false, PARAM_BOOL)) {
+    $detailsattrs['open'] = 'open';
+}
+echo html_writer::start_tag('details', $detailsattrs);
+echo html_writer::tag('summary', get_string('room_details', 'local_web3talents'), ['class' => 'fw-bold mb-3']);
 if (has_capability('local/web3talents:downloadzoomcsv', $coursecontext)) {
     echo html_writer::div(
         html_writer::link(
@@ -321,4 +331,5 @@ echo html_writer::div(
     ]
 );
 
+echo html_writer::end_tag('details');
 echo $OUTPUT->footer();

@@ -29,9 +29,9 @@ for mode in mentor admin student; do
   "${dc[@]}" exec -T web php admin/cli/purge_caches.php
   "${dc[@]}" exec -T web php /opt/web3talents/tooling/validate-mentor-room-overview.php "--$mode"
 done
-for mode in mentor admin; do
+for mode in mentor admin lecture; do
   "${dc[@]}" exec -T web php admin/cli/purge_caches.php
   args=(--grading)
-  if [[ "$mode" == admin ]]; then args+=(--admin); fi
+  if [[ "$mode" != mentor ]]; then args+=("--$mode"); fi
   "${dc[@]}" exec -T web php /opt/web3talents/tooling/validate-mentor-grading-runtime.php "${args[@]}"
 done

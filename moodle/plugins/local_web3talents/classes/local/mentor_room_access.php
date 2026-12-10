@@ -57,6 +57,9 @@ class mentor_room_access {
     public static function require_grade_room(int $sessionid, int $resultid, int $roomid, int $actorid): void {
         global $DB;
         $session = participation_service::get_session($sessionid);
+        if (participation_service::is_lecture_session($session)) {
+            throw new \moodle_exception('lecture_attendance_only', 'local_web3talents');
+        }
         $context = \context_course::instance($session->courseid);
         $result = $DB->get_record('local_w3t_room_result', ['id' => $resultid]);
         if ($result && !empty($result->sessionid) && (int)$result->sessionid !== $sessionid) {

@@ -153,11 +153,16 @@ try {
     $doc = new DOMDocument();
     @$doc->loadHTML($page);
     $xpath = new DOMXPath($doc);
-    $form = '//details[@id="room-generation" and not(@open)]/form[@method="post"]';
-    rmcheck($xpath->query($form . '/select[@name="sessionid"]')->length === 1 &&
-        $xpath->query($form . '/input[@name="roomcount" and @type="number"]')->length === 1 &&
-        $xpath->query($form . '/button[@type="submit"]')->length === 1,
-        'Room settings and submission remain available inside the collapsed generation form');
+    $form = '//form[@id="room-generation" and @method="post" and not(ancestor::details)]';
+    $settings = $form . '/details[not(@open)]';
+    rmcheck($xpath->query($form . '/button[@type="submit" and normalize-space(.)="Regenerate rooms"]')->length === 1 &&
+        $xpath->query($settings . '/select[@name="sessionid"]/option[@selected and @value="' . $other->id . '"]')->length === 1 &&
+        $xpath->query($settings . '/input[@name="roomcount" and @value="2"]')->length === 1,
+        'Regeneration is primary and keeps the saved settings in a collapsed section');
+    $details = '//details[@id="room-details" and not(@open)]';
+    rmcheck($xpath->query($details . '//*[@id="room-assignment-panel"]')->length === 1 &&
+        $xpath->query($details . '//a[contains(@href, "downloadinternal")]')->length === 1,
+        'The allocation, mentor tools and exports are collapsed by default');
     foreach (['Generate and adjust hidden', 'Latest finalized round:', 'Choose the presentation session for this topic round',
             'Review these warnings before the session', 'Presentation session (for mentor availability)'] as $copy) {
         rmcheck(!str_contains($page, $copy), 'Obsolete room help is absent: ' . $copy);

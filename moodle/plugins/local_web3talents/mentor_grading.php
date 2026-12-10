@@ -21,7 +21,7 @@ use local_web3talents\local\participation_service;
 use local_web3talents\local\room_assignment_service;
 
 $course = participation_service::get_configured_course();
-require_login($course);
+require_login();
 
 $coursecontext = context_course::instance($course->id);
 $canassign = has_capability('local/web3talents:manage', $coursecontext)
@@ -30,6 +30,14 @@ $cangrade = has_capability('local/web3talents:gradeassignedroom', $coursecontext
 $canattendance = has_capability('local/web3talents:manageparticipation', $coursecontext);
 if (!$canassign && !$cangrade) {
     require_capability('local/web3talents:gradeassignedroom', $coursecontext);
+}
+
+$adminlayout = $cangrade && has_capability('local/web3talents:manage', $coursecontext);
+if ($adminlayout) {
+    require_once($CFG->libdir . '/adminlib.php');
+    admin_externalpage_setup('local_web3talents_mentor_grading');
+} else {
+    require_login($course);
 }
 
 $url = new moodle_url('/local/web3talents/mentor_grading.php');
@@ -108,13 +116,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $PAGE->set_url($url);
-$PAGE->set_context($coursecontext);
+$PAGE->set_context($adminlayout ? context_system::instance() : $coursecontext);
 $PAGE->set_title(get_string('mentor_grading', 'local_web3talents'));
 $PAGE->set_heading(get_string('mentor_grading', 'local_web3talents'));
 $PAGE->requires->js(new moodle_url('/local/web3talents/mentor_grading.js'));
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('mentor_grading', 'local_web3talents'));
+if ($unknownsession) {
+    $requestedrecord = $DB->get_record('local_w3t_session', ['id' => $requested, 'courseid' => $course->id]);
+    $lecture = $requestedrecord && participation_service::is_lecture_session($requestedrecord);
+    echo $OUTPUT->notification(get_string($lecture ? 'lecture_attendance_only' : 'error_unknown_session',
+        'local_web3talents'), \core\output\notification::NOTIFY_WARNING);
+    if ($lecture && $canattendance) {
+        echo html_writer::link(new moodle_url('/local/web3talents/participation.php', ['sessionid' => $requested]),
+            get_string('participation', 'local_web3talents'), ['class' => 'btn btn-secondary me-2']);
+    }
+    echo html_writer::link($url, get_string('mentor_grading', 'local_web3talents'), ['class' => 'btn btn-secondary']);
+    echo $OUTPUT->footer();
+    return;
+}
 echo html_writer::tag('p', get_string('mentor_grading_intro', 'local_web3talents'), ['class' => 'lead']);
 echo html_writer::div(get_string('mentor_grading_rubric', 'local_web3talents'), 'card card-body mb-4');
 
@@ -127,9 +148,6 @@ if (!$canassign) {
     ]]);
 }
 
-if ($unknownsession) {
-    echo $OUTPUT->notification(get_string('error_unknown_session', 'local_web3talents'), \core\output\notification::NOTIFY_WARNING);
-}
 if ($unknownresult) {
     echo $OUTPUT->notification(get_string('error_unknown_room_result', 'local_web3talents'), \core\output\notification::NOTIFY_WARNING);
 }

@@ -9,9 +9,10 @@ function progresscheck(bool $ok, string $label): void {
     echo 'PASS: ' . $label . PHP_EOL;
 }
 $rows = progress::summarise([1 => (object)['id' => 1], 2 => (object)['id' => 2]],
-    [10 => (object)['id' => 10], 11 => (object)['id' => 11]],
+    [10 => (object)['id' => 10, 'name' => 'Presentations A'], 11 => (object)['id' => 11, 'name' => 'Presentations B'],
+        12 => (object)['id' => 12, 'name' => 'Week 1 Lecture']],
     [(object)['userid' => 1, 'sessionid' => 10, 'status' => 'late']],
-    [(object)['userid' => 1, 'sessionid' => 10, 'grade' => 0], (object)['userid' => 1, 'sessionid' => 11, 'grade' => 5.5],
+    [(object)['userid' => 1, 'sessionid' => 12, 'grade' => 6], (object)['userid' => 1, 'sessionid' => 10, 'grade' => 0], (object)['userid' => 1, 'sessionid' => 11, 'grade' => 5.5],
      (object)['userid' => 2, 'sessionid' => 11, 'grade' => null], (object)['userid' => 1, 'sessionid' => 99, 'grade' => 6],
      (object)['userid' => 99, 'sessionid' => 10, 'grade' => 6]]);
 progresscheck($rows[1]['average'] === 2.75 && count($rows[1]['grades']) === 2, 'Zero and half-point scores included; foreign sessions ignored');

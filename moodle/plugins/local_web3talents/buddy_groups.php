@@ -73,10 +73,6 @@ echo local_web3talents_action_bar([[
     'label' => get_string('dashboard_back', 'local_web3talents'),
 ]]);
 echo html_writer::tag('p', get_string('buddy_groups_intro', 'local_web3talents'));
-if ($active) {
-    echo html_writer::div(html_writer::link(new moodle_url('/local/web3talents/topic_rounds.php'),
-        get_string('create_topic_poll', 'local_web3talents')), 'mb-3');
-}
 
 echo $OUTPUT->box_start('generalbox mb-4');
 echo $OUTPUT->heading('Automatic team draft', 3);

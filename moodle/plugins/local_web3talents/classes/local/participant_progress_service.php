@@ -12,6 +12,9 @@ class participant_progress_service {
             JOIN {local_w3t_session} s ON s.id = a.sessionid WHERE s.courseid = ?', [$course->id]);
         $grades = [];
         foreach ($sessions as $session) {
+            if (participation_service::is_lecture_session($session)) {
+                continue;
+            }
             // Match the allocation used by the mentor grading workflow; ignore superseded allocations.
             $resultid = mentor_room_access::session_result_id((int)$session->id);
             if ($resultid) {
@@ -38,7 +41,8 @@ class participant_progress_service {
             }
         }
         foreach ($grades as $record) {
-            if (isset($rows[$record->userid], $sessions[$record->sessionid]) && $record->grade !== null) {
+            if (isset($rows[$record->userid], $sessions[$record->sessionid]) && $record->grade !== null
+                    && !participation_service::is_lecture_session($sessions[$record->sessionid])) {
                 $rows[$record->userid]['grades'][$record->sessionid] = (float)$record->grade;
             }
         }
