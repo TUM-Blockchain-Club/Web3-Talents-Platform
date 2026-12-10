@@ -15,10 +15,7 @@
     <section class="w3t-admin-weekly" aria-labelledby="w3t-weekly-title">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h2 class="h3 mb-0" id="w3t-weekly-title">{{#str}}dashboard_weekly_title, local_web3talents{{/str}}</h2>
-            <div class="d-flex flex-wrap gap-2">
-                <a class="btn btn-outline-primary" href="{{buddygroupsurl}}">{{#str}}buddy_groups_title, local_web3talents{{/str}}</a>
-                <a class="btn btn-outline-secondary" href="{{courseurl}}">{{#str}}dashboard_open_course, local_web3talents{{/str}} <span aria-hidden="true">↗</span></a>
-            </div>
+            <a class="btn btn-outline-secondary" href="{{courseurl}}">{{#str}}dashboard_open_course, local_web3talents{{/str}} <span aria-hidden="true">↗</span></a>
         </div>
         <ol class="row list-unstyled g-3 mb-4">
             {{#weeklylinks}}
@@ -32,6 +29,11 @@
             </li>
             {{/weeklylinks}}
         </ol>
+        <div class="card mb-4">
+            <div class="card-body p-4">
+                <h3 class="h4 mb-0"><a class="stretched-link" href="{{buddygroupsurl}}">{{#str}}buddy_groups_title, local_web3talents{{/str}} <span aria-hidden="true">→</span></a></h3>
+            </div>
+        </div>
     </section>
     <section class="mb-4" aria-labelledby="w3t-setup-title">
         <h2 class="h3" id="w3t-setup-title">{{#str}}setup_title, local_web3talents{{/str}}</h2>

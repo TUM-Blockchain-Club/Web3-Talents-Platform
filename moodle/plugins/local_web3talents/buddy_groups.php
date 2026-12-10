@@ -80,7 +80,7 @@ if ($active) {
 
 echo $OUTPUT->box_start('generalbox mb-4');
 echo $OUTPUT->heading('Automatic team draft', 3);
-echo html_writer::tag('p', 'Generate teams of three from enrolled participants, review and edit them, then activate when ready. Later drafts try to avoid previous teammates. Generating a draft does not publish teams or open topic selection.');
+echo html_writer::tag('p', 'Review the suggested teams before activating them.');
 echo html_writer::link(new moodle_url('/local/web3talents/team_drafts.php'), 'Generate / review team draft', ['class' => 'btn btn-primary']);
 echo $OUTPUT->box_end();
 echo $OUTPUT->box_start('generalbox');

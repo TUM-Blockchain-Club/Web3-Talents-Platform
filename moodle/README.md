@@ -58,7 +58,7 @@ The student, mentor, and program-admin password is read from
 
 ## Buddy groups and topic polls
 
-On the admin dashboard, **Create buddy groups** is a setup action beside **Open course**. The first numbered weekly step is **Create topic poll**.
+On the admin dashboard, **Create buddy groups** is a separate card below the weekly steps. The first numbered weekly step is **Create topic poll**.
 
 1. **Create buddy groups** when the cohort starts or teammates change. Generate and review a draft or enter groups manually. Activating the groups makes them available for future polls.
 2. **Create topic poll** for each topic, reusing the active groups. Select a course topic and click **Preview poll**. Moodle fills in the poll name from the parent section and the four choices from its named subtopics in course order. Review or edit the fields, group limit and voting duration, then click **Open topic poll** to start voting.

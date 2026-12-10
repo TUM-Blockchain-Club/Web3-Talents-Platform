@@ -19,7 +19,6 @@ class room_assignment_panel {
         $html = \html_writer::start_div('mb-4', ['data-region' => 'room-checks']);
         $html .= \html_writer::tag('h3', get_string('room_assignment_checks', 'local_web3talents'));
         if ($state['warnings']) {
-            $html .= \html_writer::tag('p', get_string('room_assignment_checks_help', 'local_web3talents'));
             $html .= \html_writer::div(\html_writer::alist(array_map('s', $state['warnings'])), 'alert alert-warning');
         } else {
             $html .= \html_writer::div(get_string('room_assignment_checks_ok', 'local_web3talents'), 'alert alert-success');

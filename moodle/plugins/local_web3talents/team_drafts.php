@@ -49,9 +49,9 @@ $draft = drafts::get((int)$course->id);
 echo $OUTPUT->header();
 echo $OUTPUT->heading('Automatic teams: draft and review');
 echo html_writer::link(new moodle_url('/local/web3talents/buddy_groups.php'), get_string('back_buddy_groups', 'local_web3talents'), ['class' => 'btn btn-secondary mb-3']);
-echo html_writer::tag('p', count($students) . ' eligible activated participants, including manually enrolled students who have finished account setup. Pending account setups, mentors, admins, suspended users and test accounts are excluded.');
-echo html_writer::tag('p', 'Generate teams of three, then review and move participants between teams before activating. A final pair or team of four avoids leaving anyone alone. Later drafts minimise repeated teammates across previous team sets; zero repeats cannot always be guaranteed.');
-echo $OUTPUT->notification('Drafts are private to your current admin login session. They are not visible to students and do not replace active teams. Logging out may discard the draft. Only Activate reviewed teams publishes it.', 'info');
+echo html_writer::tag('p', count($students) . ' eligible participants.');
+echo html_writer::tag('p', 'Teams usually have three members. Later drafts try to avoid repeat teammates.');
+echo $OUTPUT->notification('Drafts are private until you activate them. Logging out may discard your draft.', 'info');
 echo $OUTPUT->single_button(new moodle_url($url, ['action' => 'generate']), $draft ? 'Reshuffle and replace this draft' : 'Generate team draft', 'post');
 if ($draft) {
     echo $OUTPUT->single_button(new moodle_url($url, ['action' => 'discard']), 'Discard draft', 'post');
@@ -75,7 +75,7 @@ if ($draft) {
         }
         echo html_writer::table($summary);
         echo $OUTPUT->heading('Edit team membership', 3);
-        echo html_writer::tag('p', 'Change the team beside each name to move or swap participants. Keep every team between two and four people. Save changes to refresh the preview before activating.');
+        echo html_writer::tag('p', 'Keep 2–4 people per team. Save your changes before activating.');
         echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false)]);
         echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
         echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'revision', 'value' => $draft['revision']]);

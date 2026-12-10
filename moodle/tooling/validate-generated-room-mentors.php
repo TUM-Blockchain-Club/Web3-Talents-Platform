@@ -67,7 +67,7 @@ try {
         'Presentation session persisted with allocation');
     $state = rooms::get_result_state($result->id);
     $panel = \local_web3talents\output\room_assignment_panel::render($state);
-    rmcheck(str_contains($panel, '1 room(s) have no active mentor'), 'Uncovered room flagged to admin');
+    rmcheck(str_contains($panel, get_string('room_mentors_uncovered', 'local_web3talents', 1)), 'Uncovered room flagged to admin');
     rmcheck(str_contains($panel, 'data-region="room-auto-assign-mentors"')
         && str_contains($panel, 'value="autoassignmentors"'), 'Room page offers admin auto-assignment');
     rmcheck(str_contains($panel, 'data-region="room-mentor-editor"')
@@ -148,8 +148,20 @@ try {
     $_SERVER['REQUEST_METHOD'] = 'GET'; $_GET = ['roundid' => $round->id];
     ob_start(); require($CFG->dirroot . '/local/web3talents/room_assignments.php'); $page = ob_get_clean();
     rmcheck(str_contains($page, 'id="mentor-sessionid"') && str_contains($page, 'name="sessionid"')
-        && str_contains($page, 'available mentors') && str_contains($page, '2 room(s) have no active mentor'),
+        && str_contains($page, 'available mentors') && str_contains($page, get_string('room_mentors_uncovered', 'local_web3talents', 2)),
         'Admin generation page renders session selector, availability counts and coverage warning');
+    $doc = new DOMDocument();
+    @$doc->loadHTML($page);
+    $xpath = new DOMXPath($doc);
+    $form = '//details[@id="room-generation" and not(@open)]/form[@method="post"]';
+    rmcheck($xpath->query($form . '/select[@name="sessionid"]')->length === 1 &&
+        $xpath->query($form . '/input[@name="roomcount" and @type="number"]')->length === 1 &&
+        $xpath->query($form . '/button[@type="submit"]')->length === 1,
+        'Room settings and submission remain available inside the collapsed generation form');
+    foreach (['Generate and adjust hidden', 'Latest finalized round:', 'Choose the presentation session for this topic round',
+            'Review these warnings before the session', 'Presentation session (for mentor availability)'] as $copy) {
+        rmcheck(!str_contains($page, $copy), 'Obsolete room help is absent: ' . $copy);
+    }
     rmcheck(str_contains($page, 'data-region="room-auto-assign-mentors"'),
         'Full room page includes the auto-assignment form');
     rmcheck(str_contains($page, 'data-region="room-mentor-editor"'),

@@ -84,8 +84,12 @@ if ($mode === 'dashboard') {
     $xpath = new DOMXPath($doc);
     $cards = $xpath->query('//li[contains(@class, "w3t-admin-step")]');
     navigation_check($cards->length >= 2 && $cards->length <= 3, 'Weekly workflow has the authorised steps');
-    navigation_check($xpath->query('//section[@aria-labelledby="w3t-weekly-title"]//a[contains(@href, "buddy_groups.php")]')->length === 1,
-        'Buddy groups have a separate dashboard shortcut');
+    $weekly = $xpath->query('//section[@aria-labelledby="w3t-weekly-title"]')->item(0);
+    $buddy = 'a[contains(@href, "buddy_groups.php")]';
+    navigation_check($xpath->query('.//' . $buddy, $weekly)->length === 1 &&
+        $xpath->query('./ol/following-sibling::*[1][contains(concat(" ", @class, " "), " card ")]//' .
+            $buddy . '[contains(@class, "stretched-link")]', $weekly)->length === 1,
+        'The buddy groups card appears directly below the numbered weekly steps');
     foreach (['topic_rounds.php', 'room_assignments.php'] as $i => $filename) {
         $link = $xpath->query('.//a', $cards->item($i))->item(0);
         navigation_check(str_ends_with($link->getAttribute('href'), '/local/web3talents/' . $filename),
