@@ -50,7 +50,7 @@ class dashboard implements renderable, templatable {
         $course = $DB->get_record('course', ['shortname' => $shortname], 'id, fullname, shortname, category');
 
         $weeklylinks = [
-            $this->link('/local/web3talents/topic_rounds.php', 'dashboard_topics_title'),
+            $this->link('/local/web3talents/topic_rounds.php', 'create_topic_poll'),
             $this->link('/local/web3talents/room_assignments.php', 'dashboard_rooms_title'),
         ];
         $canstarthost = \local_web3talents\local\zoom_host_service::authorised()
@@ -113,6 +113,7 @@ class dashboard implements renderable, templatable {
             'courseurl' => $course ? (new \moodle_url('/course/view.php', ['id' => $course->id]))->out(false) : '',
             'settingsurl' => (new \moodle_url('/admin/settings.php', ['section' => 'local_web3talents_settings']))->out(false),
             'coursenotfound' => get_string('dashboard_course_not_found', 'local_web3talents', $shortname),
+            'buddygroupsurl' => (new \moodle_url('/local/web3talents/buddy_groups.php'))->out(false),
             'weeklylinks' => $weeklylinks,
             'setuplinks' => $setuplinks,
             'mentorlinks' => [

@@ -193,7 +193,14 @@ function local_web3talents_extend_navigation_course(navigation_node $navigation,
             'local_web3talents_applicants'
         );
         $root->add(
-            get_string('topic_rounds', 'local_web3talents'),
+            get_string('buddy_groups_title', 'local_web3talents'),
+            new moodle_url('/local/web3talents/buddy_groups.php'),
+            navigation_node::TYPE_SETTING,
+            null,
+            'local_web3talents_buddy_groups'
+        );
+        $root->add(
+            get_string('create_topic_poll', 'local_web3talents'),
             new moodle_url('/local/web3talents/topic_rounds.php'),
             navigation_node::TYPE_SETTING,
             null,
@@ -294,6 +301,7 @@ function local_web3talents_after_require_login($courseorid, $autologinguest, $cm
         '/local/web3talents/application_import.php',
         '/local/web3talents/application_review.php',
         '/local/web3talents/course_state.php',
+        '/local/web3talents/buddy_groups.php',
         '/local/web3talents/topic_rounds.php',
         '/local/web3talents/room_assignments.php',
         '/local/web3talents/participation.php',

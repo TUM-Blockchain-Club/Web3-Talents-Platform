@@ -15,15 +15,20 @@
     <section class="w3t-admin-weekly" aria-labelledby="w3t-weekly-title">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h2 class="h3 mb-0" id="w3t-weekly-title">{{#str}}dashboard_weekly_title, local_web3talents{{/str}}</h2>
-            <a class="btn btn-outline-secondary" href="{{courseurl}}">{{#str}}dashboard_open_course, local_web3talents{{/str}} <span aria-hidden="true">↗</span></a>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-outline-primary" href="{{buddygroupsurl}}">{{#str}}buddy_groups_title, local_web3talents{{/str}}</a>
+                <a class="btn btn-outline-secondary" href="{{courseurl}}">{{#str}}dashboard_open_course, local_web3talents{{/str}} <span aria-hidden="true">↗</span></a>
+            </div>
         </div>
         <ol class="row list-unstyled g-3 mb-4">
             {{#weeklylinks}}
-            <li class="w3t-admin-step col-12 col-lg-4">
-                <div class="card h-100"><div class="card-body">
-                <p class="text-muted small mb-2">{{#str}}dashboard_step, local_web3talents{{/str}} {{step}}</p>
-                <h3 class="h5 mb-0"><a href="{{url}}">{{label}} <span aria-hidden="true">→</span></a></h3>
-                </div></div>
+            <li class="w3t-admin-step col-12 col-lg">
+                <div class="card h-100">
+                    <div class="card-body p-4 py-lg-5">
+                        <p class="fw-semibold text-muted mb-3">{{#str}}dashboard_step, local_web3talents{{/str}} {{step}}</p>
+                        <h3 class="h3 mb-0"><a class="stretched-link" href="{{url}}">{{label}} <span aria-hidden="true">→</span></a></h3>
+                    </div>
+                </div>
             </li>
             {{/weeklylinks}}
         </ol>
@@ -33,8 +38,7 @@
         <a class="btn btn-primary mb-3" href="{{addparticipanturl}}">{{#str}}direct_add_participant, local_web3talents{{/str}}</a>
         <a class="btn btn-outline-secondary mb-3" href="{{manageparticipantsurl}}">Manage participants · Remove / restore</a>
         <a class="btn btn-outline-secondary mb-3" href="{{progressurl}}">Participant grades &amp; attendance · Zoom review</a>
-        <p class="text-muted">{{#str}}setup_help, local_web3talents{{/str}}</p>
-        <div class="row g-3 mb-3">
+        <div class="row g-3 mt-1 mb-3">
             {{#setupcards}}
             <div class="col-12 col-md-6">
                 <a class="card h-100 text-decoration-none" href="{{url}}"><div class="card-body">

@@ -6,7 +6,7 @@ require_once(__DIR__ . '/lib.php');
 use local_web3talents\local\team_draft_service as drafts;
 use local_web3talents\local\team_generator;
 use local_web3talents\local\topic_round_service;
-admin_externalpage_setup('local_web3talents_topic_rounds');
+admin_externalpage_setup('local_web3talents_buddy_groups');
 $course = topic_round_service::get_configured_course();
 require_capability('local/web3talents:manage', context_course::instance($course->id));
 $url = new moodle_url('/local/web3talents/team_drafts.php');
@@ -32,7 +32,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new moodle_exception('team_draft_confirm', 'local_web3talents');
             }
             drafts::activate($course, $revision, $name, $assignments);
-            redirect(new moodle_url('/local/web3talents/topic_rounds.php'),
+            redirect(new moodle_url('/local/web3talents/buddy_groups.php'),
                 'Teams activated. Students can now see their team. Topic selection has not been opened and no emails were sent.',
                 null, \core\output\notification::NOTIFY_SUCCESS);
         } else { throw new moodle_exception('invalidrequest'); }
@@ -48,7 +48,7 @@ $students = drafts::participants($course);
 $draft = drafts::get((int)$course->id);
 echo $OUTPUT->header();
 echo $OUTPUT->heading('Automatic teams: draft and review');
-echo html_writer::link(new moodle_url('/local/web3talents/topic_rounds.php'), 'Back to topic rounds', ['class' => 'btn btn-secondary mb-3']);
+echo html_writer::link(new moodle_url('/local/web3talents/buddy_groups.php'), get_string('back_buddy_groups', 'local_web3talents'), ['class' => 'btn btn-secondary mb-3']);
 echo html_writer::tag('p', count($students) . ' eligible activated participants, including manually enrolled students who have finished account setup. Pending account setups, mentors, admins, suspended users and test accounts are excluded.');
 echo html_writer::tag('p', 'Generate teams of three, then review and move participants between teams before activating. A final pair or team of four avoids leaving anyone alone. Later drafts minimise repeated teammates across previous team sets; zero repeats cannot always be guaranteed.');
 echo $OUTPUT->notification('Drafts are private to your current admin login session. They are not visible to students and do not replace active teams. Logging out may discard the draft. Only Activate reviewed teams publishes it.', 'info');

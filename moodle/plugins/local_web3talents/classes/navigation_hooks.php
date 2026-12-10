@@ -10,7 +10,7 @@ final class navigation_hooks {
     private static function management_pages(): array {
         return [
             'index.php', 'applicants.php', 'application_import.php', 'application_review.php',
-            'course_state.php', 'topic_rounds.php', 'room_assignments.php', 'participation.php',
+            'course_state.php', 'buddy_groups.php', 'topic_rounds.php', 'room_assignments.php', 'participation.php',
             'mentor_availability.php', 'mentor_grading.php', 'mentor_rooms.php',
             'add_participant.php', 'participant_setup.php', 'participant_progress.php',
             'team_drafts.php', 'zoom_attendance.php', 'zoom_attendance_settings.php', 'zoom_host.php',

@@ -21,7 +21,7 @@ $_SERVER['REQUEST_METHOD'] = 'GET';
 $_GET = [];
 $mode = ltrim($argv[1] ?? '--dashboard', '-');
 $pages = ['dashboard' => 'index.php', 'add-participant' => 'add_participant.php',
-    'participants' => 'participant_setup.php', 'topics' => 'topic_rounds.php',
+    'participants' => 'participant_setup.php', 'buddy-groups' => 'buddy_groups.php', 'topics' => 'topic_rounds.php',
     'rooms' => 'room_assignments.php', 'applicants' => 'applicants.php',
     'progress' => 'participant_progress.php', 'zoom-host' => 'zoom_host.php'];
 if ($mode === 'rooms') {
@@ -66,6 +66,9 @@ if ($mode === 'settings' || $mode === 'course') {
         && str_contains($plugins->action->out(false), '/admin/search.php#linkmodules'),
         'Plugins retains its working settings destination');
 }
+if (in_array($mode, ['dashboard', 'participants'], true)) {
+    navigation_check(!str_contains($html, 'All active student enrolments'), 'Removed enrolment description stays off the page');
+}
 if ($mode === 'dashboard') {
     navigation_check(str_contains($html, '/local/web3talents/add_participant.php')
         && str_contains($html, '/local/web3talents/room_assignments.php'),
@@ -80,11 +83,24 @@ if ($mode === 'dashboard') {
     @$doc->loadHTML($html);
     $xpath = new DOMXPath($doc);
     $cards = $xpath->query('//li[contains(@class, "w3t-admin-step")]');
-    navigation_check($cards->length >= 2, 'Weekly action cards remain visible');
+    navigation_check($cards->length >= 2 && $cards->length <= 3, 'Weekly workflow has the authorised steps');
+    navigation_check($xpath->query('//section[@aria-labelledby="w3t-weekly-title"]//a[contains(@href, "buddy_groups.php")]')->length === 1,
+        'Buddy groups have a separate dashboard shortcut');
+    foreach (['topic_rounds.php', 'room_assignments.php'] as $i => $filename) {
+        $link = $xpath->query('.//a', $cards->item($i))->item(0);
+        navigation_check(str_ends_with($link->getAttribute('href'), '/local/web3talents/' . $filename),
+            'Weekly actions start with the topic poll and room assignments');
+    }
     foreach ($cards as $card) {
-        navigation_check($xpath->query('.//a[@href]', $card)->length === 1
+        navigation_check($xpath->query('.//a[@href and contains(@class, "stretched-link")]', $card)->length === 1
             && $xpath->query('.//p', $card)->length === 1, 'Each weekly card has its step number and action only');
     }
+} else if ($mode === 'buddy-groups') {
+    navigation_check(str_contains($html, 'team_drafts.php') && str_contains($html, 'value="createpartnerset"')
+        && !str_contains($html, 'value="createround"'), 'Buddy groups page offers drafts and manual setup only');
+} else if ($mode === 'topics') {
+    navigation_check(str_contains($html, get_string('no_active_partner_set', 'local_web3talents'))
+        && !str_contains($html, 'value="createround"'), 'No poll can open until buddy groups are active');
 }
 // These standalone pages do not load Moodle's full settings tree in the first place.
 if (!in_array($mode, ['progress', 'course', 'zoom-host'], true)) {

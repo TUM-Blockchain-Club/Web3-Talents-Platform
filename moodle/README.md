@@ -56,6 +56,15 @@ Phase 2 creates the main smoke-test users:
 The student, mentor, and program-admin password is read from
 `WEB3T_PHASE2_TEST_PASSWORD` in `moodle/.env`, falling back to `ChangeMe123!`.
 
+## Buddy groups and topic polls
+
+On the admin dashboard, **Create buddy groups** is a setup action beside **Open course**. The first numbered weekly step is **Create topic poll**.
+
+1. **Create buddy groups** when the cohort starts or teammates change. Generate and review a draft or enter groups manually. Activating the groups makes them available for future polls.
+2. **Create topic poll** for each topic, reusing the active groups. Select a course topic and click **Preview poll**. Moodle fills in the poll name from the parent section and the four choices from its named subtopics in course order. Review or edit the fields, group limit and voting duration, then click **Open topic poll** to start voting.
+
+If a topic is missing from the list, check that its section and all four subsections are visible and named. Placeholder labels such as “Subtopic 1” are skipped. Manual poll entry is also available. Editing the poll leaves the original course materials unchanged.
+
 ## Daily Development
 
 Start services:

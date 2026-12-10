@@ -39,6 +39,39 @@ class topic_round_service {
     }
 
     /**
+     * Use the course topic name and the delegated subsection names set by the worksheet publisher.
+     * Read them in course order. Unnamed, placeholder or hidden subtopics cannot seed a poll.
+     *
+     * @return array Poll names and ordered choices keyed by parent section id.
+     */
+    public static function get_poll_sources(stdClass $course): array {
+        $sources = [];
+        foreach (get_fast_modinfo($course)->get_listed_section_info_all() as $section) {
+            $name = trim((string)$section->name);
+            if (!$section->section || !$section->visible || $name === '') {
+                continue;
+            }
+            $topics = [];
+            foreach ($section->get_sequence_cm_infos() as $cm) {
+                if ($cm->modname !== 'subsection') {
+                    continue;
+                }
+                $child = $cm->get_delegated_section_info();
+                $title = trim((string)($child->name ?? ''));
+                if (!$cm->visible || $cm->deletioninprogress || !$child || !$child->visible ||
+                        $title === '' || preg_match('/^Subtopic\s+\d+$/i', $title)) {
+                    continue 2;
+                }
+                $topics[] = $title;
+            }
+            if (count($topics) === 4) {
+                $sources[(int)$section->id] = ['name' => $name, 'topics' => $topics];
+            }
+        }
+        return $sources;
+    }
+
+    /**
      * Return the configured fundamentals course.
      *
      * @return stdClass
@@ -256,39 +289,63 @@ class topic_round_service {
         if ($closetime <= $opentime) {
             throw new moodle_exception('error_invalid_round_window', 'local_web3talents');
         }
-        if (self::has_open_round($courseid, $partnersetid)) {
-            throw new moodle_exception('error_open_round_exists', 'local_web3talents');
+        $name = trim($name);
+        $topics = self::normalise_topic_names($topics ?? self::default_topics());
+        foreach (array_merge([$name], $topics) as $label) {
+            if ($label === '' || \core_text::strlen($label) > 255) {
+                throw new moodle_exception('poll_names_invalid', 'local_web3talents');
+            }
         }
 
-        $topics = self::normalise_topic_names($topics ?? self::default_topics());
-
-        $now = time();
-        $roundid = $DB->insert_record('local_w3t_round', [
-            'courseid' => $courseid,
-            'partnersetid' => $partnersetid,
-            'name' => trim($name),
-            'opentime' => $opentime,
-            'closetime' => $closetime,
-            'status' => self::STATUS_OPEN,
-            'defaultslots' => max(1, $defaultslots),
-            'finalizedtime' => null,
-            'timecreated' => $now,
-            'timemodified' => $now,
-        ]);
-
-        $sortorder = 1;
-        foreach ($topics as $topic) {
-            $DB->insert_record('local_w3t_topic', [
-                'roundid' => $roundid,
-                'name' => $topic,
-                'slotlimit' => max(1, $defaultslots),
-                'sortorder' => $sortorder++,
+        // Serialize opening the poll with both manual and draft-based team activation.
+        $lock = \core\lock\lock_config::get_lock_factory('local_web3talents')->get_lock('team-activation-' . $courseid, 10);
+        if (!$lock) {
+            throw new moodle_exception('team_draft_busy', 'local_web3talents');
+        }
+        try {
+            $set = self::get_active_partner_set($courseid);
+            if (!$set || (int)$set->id !== $partnersetid) {
+                throw new moodle_exception('poll_groups_changed', 'local_web3talents');
+            }
+            if (self::has_open_round($courseid, $partnersetid)) {
+                throw new moodle_exception('error_open_round_exists', 'local_web3talents');
+            }
+            $transaction = $DB->start_delegated_transaction();
+            $now = time();
+            $roundid = $DB->insert_record('local_w3t_round', [
+                'courseid' => $courseid,
+                'partnersetid' => $partnersetid,
+                'name' => $name,
+                'opentime' => $opentime,
+                'closetime' => $closetime,
+                'status' => self::STATUS_OPEN,
+                'defaultslots' => max(1, $defaultslots),
+                'finalizedtime' => null,
                 'timecreated' => $now,
                 'timemodified' => $now,
             ]);
-        }
 
-        return $DB->get_record('local_w3t_round', ['id' => $roundid], '*', MUST_EXIST);
+            $sortorder = 1;
+            foreach ($topics as $topic) {
+                $DB->insert_record('local_w3t_topic', [
+                    'roundid' => $roundid,
+                    'name' => $topic,
+                    'slotlimit' => max(1, $defaultslots),
+                    'sortorder' => $sortorder++,
+                    'timecreated' => $now,
+                    'timemodified' => $now,
+                ]);
+            }
+            $transaction->allow_commit();
+            return $DB->get_record('local_w3t_round', ['id' => $roundid], '*', MUST_EXIST);
+        } catch (\Throwable $e) {
+            if (isset($transaction) && !$transaction->is_disposed()) {
+                $transaction->rollback($e);
+            }
+            throw $e;
+        } finally {
+            $lock->release();
+        }
     }
 
     /**
@@ -422,23 +479,28 @@ class topic_round_service {
     }
 
     /**
-     * Return admin-facing state for partner sets and rounds.
+     * Return buddy group sets and their members for the group management page.
      *
      * @param int $courseid Course id.
      * @return array
      */
-    public static function get_admin_state(int $courseid): array {
+    public static function get_partner_set_state(int $courseid): array {
         global $DB;
 
         $sets = $DB->get_records('local_w3t_pset', ['courseid' => $courseid], 'active DESC, id DESC');
-        $rounds = $DB->get_records('local_w3t_round', ['courseid' => $courseid], 'id DESC');
-
         return [
             'sets' => $sets,
             'groups' => self::get_partner_groups_for_sets(array_keys($sets)),
+        ];
+    }
+
+    /** Return poll history and slot usage without loading team member rosters. */
+    public static function get_round_state(int $courseid): array {
+        global $DB;
+        $rounds = $DB->get_records('local_w3t_round', ['courseid' => $courseid], 'id DESC');
+        return [
             'rounds' => $rounds,
             'topics' => self::get_topics_for_rounds(array_keys($rounds)),
-            'choices' => self::get_choices_for_rounds(array_keys($rounds)),
         ];
     }
 
@@ -816,27 +878,6 @@ class topic_round_service {
     }
 
     /**
-     * Get grouped choices for rounds.
-     *
-     * @param array $roundids Round ids.
-     * @return array
-     */
-    private static function get_choices_for_rounds(array $roundids): array {
-        global $DB;
-
-        if (!$roundids) {
-            return [];
-        }
-        [$insql, $params] = $DB->get_in_or_equal($roundids, SQL_PARAMS_NAMED);
-        $records = $DB->get_records_select('local_w3t_choice', "roundid {$insql}", $params, 'roundid, id');
-        $choices = [];
-        foreach ($records as $record) {
-            $choices[(int)$record->roundid][] = $record;
-        }
-        return $choices;
-    }
-
-    /**
      * Ensure generated Moodle group exists for a topic.
      *
      * @param stdClass $course Course record.
@@ -855,9 +896,15 @@ class topic_round_service {
         $idnumber = 'w3t_round_' . $round->id . '_topic_' . $topic->id;
         $group = $DB->get_record('groups', ['courseid' => $course->id, 'idnumber' => $idnumber]);
         if (!$group) {
+            // Course sections can each have a 255-character title, while a Moodle group name permits 254.
+            $groupname = $round->name . ' - ' . $topic->name;
+            if (\core_text::strlen($groupname) > 254) {
+                $prefix = '#' . $round->id . '.' . $topic->sortorder . ' ';
+                $groupname = $prefix . \core_text::substr($topic->name, 0, 254 - strlen($prefix));
+            }
             $groupid = groups_create_group((object)[
                 'courseid' => $course->id,
-                'name' => $round->name . ' - ' . $topic->name,
+                'name' => $groupname,
                 'idnumber' => $idnumber,
                 'description' => 'Generated by Web3 Talents topic selection finalization.',
                 'descriptionformat' => FORMAT_HTML,

@@ -91,8 +91,14 @@ $ADMIN->add('local_web3talents_cat', new admin_category(
     get_string('nav_weekly', 'local_web3talents')
 ));
 $ADMIN->add('local_web3talents_cat_weekly', $page(
+    'local_web3talents_buddy_groups',
+    'buddy_groups_title',
+    'buddy_groups.php',
+    'local/web3talents:manage'
+));
+$ADMIN->add('local_web3talents_cat_weekly', $page(
     'local_web3talents_topic_rounds',
-    'topic_rounds',
+    'create_topic_poll',
     'topic_rounds.php',
     'local/web3talents:manage'
 ));

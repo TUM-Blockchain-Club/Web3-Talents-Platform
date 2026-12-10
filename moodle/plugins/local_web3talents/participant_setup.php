@@ -23,7 +23,6 @@ $counts = \local_web3talents\local\participant_setup_service::overview($rows);
 $counts['removed'] = count($removed);
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('setup_title', 'local_web3talents'));
-echo html_writer::tag('p', get_string('setup_help', 'local_web3talents'));
 echo html_writer::link(new moodle_url('/local/web3talents/add_participant.php'), get_string('direct_add_participant', 'local_web3talents'), ['class' => 'btn btn-primary mb-3']);
 echo html_writer::link(new moodle_url('/local/web3talents/index.php'), get_string('admin_dashboard', 'local_web3talents'), ['class' => 'btn btn-outline-secondary mb-3']);
 echo html_writer::start_div('d-flex flex-wrap gap-2 mb-3');
