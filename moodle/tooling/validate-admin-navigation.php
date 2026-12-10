@@ -117,17 +117,16 @@ if ($mode === 'dashboard') {
 } else if ($mode === 'progress') {
     navigation_check($PAGE->pagelayout === 'admin' && $PAGE->context->contextlevel === CONTEXT_SYSTEM,
         'Participant progress opens in plugin administration');
-    navigation_check(str_contains($html, 'participation.php?sessionid=' . $lecture->id . '"') &&
-        !str_contains($html, 'mentor_grading.php?sessionid=' . $lecture->id . '"') &&
+    navigation_check(!str_contains($html, $lecture->name) && str_contains($html, $presentation->name) &&
+        !str_contains($html, 'Zoom attendance review') && !str_contains($html, 'Manage attendance') &&
         str_contains($html, 'mentor_grading.php?sessionid=' . $presentation->id . '"'),
-        'Lecture columns open attendance and presentation columns open grading');
+        'Report and session filter offer presentations without lecture or attendance details');
     $rows = \local_web3talents\local\participant_progress_service::summarise([1 => (object)['id' => 1]],
         [$lecture->id => $lecture, $presentation->id => $presentation],
-        [(object)['userid' => 1, 'sessionid' => $lecture->id, 'status' => 'present']],
         [(object)['userid' => 1, 'sessionid' => $lecture->id, 'grade' => 0],
          (object)['userid' => 1, 'sessionid' => $presentation->id, 'grade' => 5.5]]);
     navigation_check($rows[1]['average'] === 5.5 && count($rows[1]['grades']) === 1 &&
-        $rows[1]['attendance'][$lecture->id] === 'present', 'Lecture attendance is retained and lecture scores are excluded');
+        !array_key_exists('attendance', $rows[1]), 'Participant rows contain only presentation scores');
 } else if ($mode === 'topics') {
     navigation_check(str_contains($html, get_string('no_active_partner_set', 'local_web3talents'))
         && !str_contains($html, 'value="createround"'), 'No poll can open until buddy groups are active');
