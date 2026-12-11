@@ -93,14 +93,18 @@ if ($mode === 'dashboard') {
     $doc = new DOMDocument();
     @$doc->loadHTML($html);
     $xpath = new DOMXPath($doc);
-    navigation_check($xpath->query('//a[@download and contains(@href, "/local/web3talents/admin_guide.php")]')->length === 1,
-        'Dashboard has a single operating guide download');
+    $guidelinks = $xpath->query('//a[@download and contains(@href, "/local/web3talents/admin_guide.php")]');
+    navigation_check($guidelinks->length === 1
+        && trim($guidelinks->item(0)->textContent) === 'How to use the admin dashboard (PDF)'
+        && $xpath->query('ancestor::p/following-sibling::section[@aria-labelledby="w3t-weekly-title"]', $guidelinks->item(0))->length === 1,
+        'Dashboard has one clearly labelled guide link before the weekly steps');
     require_once($CFG->libdir . '/pdflib.php');
     $guidepdf = new pdf();
     $guidebytes = \local_web3talents\output\admin_guide::render($guidepdf,
         (new moodle_url('/local/web3talents/index.php'))->out(false));
-    navigation_check(str_starts_with($guidebytes, '%PDF-') && str_contains($guidebytes, '/Count 4'),
-        'The operating guide renders as a four-page PDF in Moodle');
+    navigation_check(str_starts_with($guidebytes, '%PDF-') && preg_match('~/Count\s+8\b~', $guidebytes)
+        && preg_match_all('~/Subtype\s*/Image\b~', $guidebytes) >= 16,
+        'All eight pages render and include the workflow screenshots');
     $cards = $xpath->query('//li[contains(@class, "w3t-admin-step")]');
     navigation_check($cards->length >= 2 && $cards->length <= 3, 'Weekly workflow has the authorised steps');
     $weekly = $xpath->query('//section[@aria-labelledby="w3t-weekly-title"]')->item(0);

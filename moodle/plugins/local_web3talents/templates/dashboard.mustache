@@ -4,6 +4,7 @@
     @template local_web3talents/dashboard
 }}
 <div class="local-web3talents-dashboard">
+    <p class="mb-3"><a href="{{adminguideurl}}" download>{{#str}}download_admin_guide, local_web3talents{{/str}}</a></p>
     {{^coursefound}}
         <div class="alert alert-warning">{{coursenotfound}} <a href="{{settingsurl}}">{{#str}}settings, local_web3talents{{/str}}</a></div>
     {{/coursefound}}
@@ -92,5 +93,4 @@
         </div>
         {{/coursefound}}
     </details>
-    <p class="mb-0"><a href="{{adminguideurl}}" download>{{#str}}download_admin_guide, local_web3talents{{/str}}</a></p>
 </div>

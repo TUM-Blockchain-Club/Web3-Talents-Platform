@@ -54,6 +54,34 @@ final class admin_guide {
                 'If a mentor sees no roster', 'Check the presentation date and the mentor saved against that room in Assign rooms and mentors. Availability alone is not an assignment. A Zoom attendance match is not a presentation grade.',
             ],
         ];
+        // Screens captured from Moodle with a synthetic course, never a live roster.
+        // Each chapter is immediately followed by its corresponding click-through page.
+        $walkthroughs = [
+            [
+                ['menus', 'Find the setup menus', 'Below the weekly cards, click a section heading to expand it. Start with Set up a cohort; use Advanced tools & settings to connect a new course.'],
+                ['settings', 'Open the plugin settings', 'Under Advanced tools & settings, click Web3 Talents settings. This controls which course the shared admin dashboard operates on.'],
+                ['shortname', 'Point the dashboard at the right course', 'Enter the exact course shortname and save. Return to the dashboard and click Open course to verify the destination before enrolling anyone.'],
+                ['cohort', 'Check the course itself', 'Under Set up a cohort, click Course settings to check the dates and visibility. Use Participants and mentors in the same section to check roles.'],
+            ],
+            [
+                ['enrol', 'Enrol a participant', 'Expand Participant account setup and click Add participant. This is the direct route for someone who did not apply through the application form.'],
+                ['course-field', 'Choose the enrolment destination', 'Select the correct course, enter the name and email, then preview and confirm. Do not rely on the preselected course when managing multiple intakes.'],
+                ['teams-grades', 'Open the team workspace', 'Click Create buddy groups below the weekly steps, then choose Automatic team draft. The separate Presentation grades card is for reviewing scores later.'],
+                ['draft', 'Generate, review, then activate', 'Generate team draft makes a private preview. Review or move team members, save any changes, then use Activate reviewed teams only when the roster is ready.'],
+            ],
+            [
+                ['weekly', 'Start with the numbered cards', 'Step 1 opens the poll tools. Once voting has ended, Step 2 opens room and mentor assignments. Step 3 is the site-admin host control, not a participant link.'],
+                ['poll', 'Choose the topic and preview', 'Select a course topic, then click Preview poll. This loads the topic and its four choices without allowing votes yet.'],
+                ['open-poll', 'Open voting deliberately', 'Check the four choices and the duration in hours. Click Open topic poll when the teams should be allowed to vote.'],
+                ['rooms', 'Generate rooms for the correct presentation', 'After the poll is finalized, check the presentation session, mentor availability count and number of rooms before clicking Generate rooms.'],
+            ],
+            [
+                ['exports', 'Give the host the room assignments', 'In Step 2, expand Room assignments and exports after generation. The internal sheet is for organisers; the Zoom CSV is for breakout pre-assignment.'],
+                ['mentor', 'Record attendance and scores', 'Mentors open Grading and attendance from their course tools. Admins can reach the same page under Mentor tasks. Attendance and the presentation score are separate entries.'],
+                ['grades', 'Review the course results', 'Open Presentation grades on the dashboard. Search for a participant or select a presentation, then apply the filter. Total points uses recorded scores only.'],
+                ['totals', 'Read the report or open a scoring sheet', 'Read Total points alongside Scores recorded. Under a presentation date, click Open grading to inspect that session. A blank score is not a recorded zero.'],
+            ],
+        ];
         $pdf->setPrintHeader(false);
         $pdf->setPrintFooter(false);
         $pdf->SetMargins(20, 16, 20);
@@ -103,12 +131,50 @@ final class admin_guide {
             if ($pdf->GetY() > 278) {
                 throw new \RuntimeException('Admin guide content exceeds its print area: ' . $title);
             }
-            $pdf->Line(20, 280, 190, 280);
-            $pdf->SetY(282);
-            $pdf->SetFont('helvetica', '', 9);
-            $pdf->Cell(100, 6, 'Dashboard and cohort operations   /   December 2026');
-            $pdf->Cell(70, 6, ($i + 1) . ' / ' . count($pages), 0, 0, 'R');
+            self::footer($pdf, count($pages) * 2);
+            $pdf->AddPage();
+            $pdf->SetTextColor(72, 48, 143);
+            $pdf->SetFont('helvetica', 'B', 10);
+            $pdf->Cell(100, 6, 'WEB3 TALENTS   /   CLICK GUIDE');
+            $pdf->Cell(70, 6, 'Open admin dashboard', 0, 1, 'R', false, $dashboardurl);
+            $pdf->Line(20, 26, 190, 26);
+            $pdf->SetY(32);
+            $pdf->SetFont('helvetica', 'B', 21);
+            $pdf->Cell(0, 11, $title, 0, 1);
+            $pdf->SetFont('helvetica', '', 11);
+            $pdf->Cell(0, 7, 'Training dashboard screenshots. Outlined controls show where to click.', 0, 1);
+            $panels = $walkthroughs[$i];
+            $height = 221 / count($panels);
+            foreach ($panels as $n => [$image, $caption, $action]) {
+                $top = 55 + $n * $height;
+                $pdf->SetY($top);
+                $pdf->SetTextColor(28, 24, 49);
+                $pdf->SetFont('helvetica', 'B', 14);
+                $pdf->Cell(0, 7, ($n + 1) . '. ' . $caption, 0, 1);
+                $pdf->SetFont('helvetica', '', 11);
+                $pdf->MultiCell(170, 5, $action, 0, 'L');
+                $imgtop = $pdf->GetY() + 2;
+                $path = __DIR__ . '/../../pix/guide/' . $image . '.png';
+                [$w, $h] = getimagesize($path);
+                // Preserve both aspect ratio and a consistent maximum text magnification.
+                $scale = min(170 / $w, ($top + $height - 5 - $imgtop) / $h, 0.21);
+                $pdf->Image($path, 20, $imgtop, $w * $scale, $h * $scale, 'PNG');
+                if ($n < count($panels) - 1) {
+                    $pdf->Line(20, $top + $height - 2, 190, $top + $height - 2);
+                }
+            }
+            self::footer($pdf, count($pages) * 2);
         }
         return $pdf->Output(self::FILENAME, 'S');
+    }
+
+    private static function footer(\TCPDF $pdf, int $total): void {
+        $pdf->SetDrawColor(210, 204, 230);
+        $pdf->Line(20, 280, 190, 280);
+        $pdf->SetY(282);
+        $pdf->SetTextColor(28, 24, 49);
+        $pdf->SetFont('helvetica', '', 9);
+        $pdf->Cell(100, 6, 'Dashboard and cohort operations   /   December 2026');
+        $pdf->Cell(70, 6, $pdf->getPage() . ' / ' . $total, 0, 0, 'R');
     }
 }
