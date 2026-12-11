@@ -100,7 +100,6 @@ $string['automatic_team_draft'] = 'Automatic team draft';
 $string['back_buddy_groups'] = 'Back to buddy groups';
 $string['create_topic_poll'] = 'Create topic poll';
 $string['poll_course_topic'] = 'Course topic';
-$string['poll_source_help'] = 'Choose a topic to load its title and four subtopics.';
 $string['preview_topic_poll'] = 'Preview poll';
 $string['poll_manual'] = 'Enter a poll manually';
 $string['poll_change_source'] = 'Choose another course topic';

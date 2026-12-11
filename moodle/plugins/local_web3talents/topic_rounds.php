@@ -134,7 +134,6 @@ if ($active) {
             echo $OUTPUT->notification(get_string('poll_source_unavailable', 'local_web3talents'), 'warning');
         }
         if ($sources && !$source && $sectionid !== -1) {
-            echo html_writer::tag('p', get_string('poll_source_help', 'local_web3talents'));
             echo html_writer::start_tag('form', ['method' => 'get', 'action' => $url->out(false)]);
             echo html_writer::label(get_string('poll_course_topic', 'local_web3talents'), 'poll-source');
             $options = array_map(static fn($item) => s($item['name']), $sources);
