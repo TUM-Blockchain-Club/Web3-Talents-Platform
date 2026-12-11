@@ -48,9 +48,9 @@ echo html_writer::select($options, 'sessionid', $sessionid, false, ['aria-label'
 echo html_writer::tag('button', 'Filter', ['class' => 'btn btn-primary', 'type' => 'submit']);
 echo html_writer::end_tag('form');
 $sessions = $sessionid ? [$sessionid => $data['sessions'][$sessionid]] : $data['sessions'];
-echo html_writer::tag('p', 'The average includes recorded presentation scores only.');
+echo html_writer::tag('p', 'Totals and averages include recorded scores across all presentations.');
 $table = new html_table();
-$table->head = ['Participant', 'Average / 6', 'Scores recorded'];
+$table->head = ['Participant', 'Total points', 'Average / 6', 'Scores recorded'];
 foreach ($sessions as $s) {
     $actionlink = html_writer::link(new moodle_url('/local/web3talents/mentor_grading.php', ['sessionid' => $s->id]), 'Open grading');
     $table->head[] = s($s->name) . '<br>' . userdate($s->sessiondate, get_string('strftimedate', 'langconfig')) . '<br>' . $actionlink;
@@ -59,6 +59,7 @@ foreach ($data['rows'] as $row) {
     $student = $row['student'];
     if ($q !== '' && !str_contains(core_text::strtolower(fullname($student) . ' ' . $student->email), core_text::strtolower($q))) { continue; }
     $cells = [s(fullname($student)) . '<br>' . s($student->email)];
+    $cells[] = $row['total'] === null ? '—' : number_format($row['total'], 1);
     $cells[] = $row['average'] === null ? '—' : number_format($row['average'], 2);
     $cells[] = count($row['grades']);
     foreach ($sessions as $s) {

@@ -102,11 +102,6 @@ class dashboard implements renderable, templatable {
             'manageparticipantsurl' => (new \moodle_url('/local/web3talents/participant_setup.php'))->out(false),
             'progressurl' => (new \moodle_url('/local/web3talents/participant_progress.php'))->out(false),
             'setuptotal' => $setup['total'] ?? 0,
-            'setuplastactivation' => !empty($setup['lastactivation'])
-                ? userdate($setup['lastactivation'], get_string('strftimedatetimeshort', 'langconfig'))
-                : get_string('setup_no_activations', 'local_web3talents'),
-            'setupcheckedat' => userdate(time(), get_string('strftimedatetimeshort', 'langconfig')),
-            'setuptimezone' => \core_date::get_user_timezone(),
             'status' => get_string($enabled ? 'dashboard_status_enabled' : 'dashboard_status_disabled', 'local_web3talents'),
             'coursefound' => (bool)$course,
             'coursename' => $course ? format_string($course->fullname) : '',

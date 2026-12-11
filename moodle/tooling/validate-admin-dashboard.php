@@ -49,7 +49,7 @@ if ($data['coursefound']) {
     dashboard_check($xpath->query('//details[@open]')->length === 0, 'Optional sections start collapsed');
     dashboard_check($xpath->query('//li[contains(@class, "w3t-admin-step")]')->length === count($expectedsteps),
         'Weekly cards match the authorised steps');
-    dashboard_check($xpath->query('//section[@aria-labelledby="w3t-setup-title"]')->length === 1,
+    dashboard_check($xpath->query('//details[not(@open)]/summary[@id="w3t-setup-title"]')->length === 1,
         'Participant setup overview renders for a configured course');
     dashboard_check(count($data['setupcards']) === 2 && array_sum(array_column($data['setupcards'], 'count')) === $data['setuptotal'],
         'Activated and pending cards reconcile with the participant total');

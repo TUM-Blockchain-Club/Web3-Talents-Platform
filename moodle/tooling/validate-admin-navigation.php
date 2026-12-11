@@ -101,6 +101,11 @@ if ($mode === 'dashboard') {
         $xpath->query('./ol/following-sibling::*[1][contains(concat(" ", @class, " "), " card ")]//' .
             $buddy . '[contains(@class, "stretched-link")]', $weekly)->length === 1,
         'The buddy groups card appears directly below the numbered weekly steps');
+    navigation_check($xpath->query('./div[.//' . $buddy . ']/following-sibling::*[1]//a[contains(@href, "participant_progress.php")]', $weekly)->length === 1,
+        'Presentation grades is directly below Buddy groups');
+    navigation_check($xpath->query('//details[not(@open) and summary[@id="w3t-setup-title"]]//a[contains(@href, "add_participant.php")]')->length === 1
+        && !str_contains($html, 'Most recent activation') && !str_contains($html, 'Counts checked'),
+        'Participant setup starts collapsed without timestamp lines');
     foreach (['topic_rounds.php', 'room_assignments.php'] as $i => $filename) {
         $link = $xpath->query('.//a', $cards->item($i))->item(0);
         navigation_check(str_ends_with($link->getAttribute('href'), '/local/web3talents/' . $filename),
@@ -130,12 +135,18 @@ if ($mode === 'dashboard') {
         !str_contains($html, 'Zoom attendance review') && !str_contains($html, 'Manage attendance') &&
         str_contains($html, 'mentor_grading.php?sessionid=' . $presentation->id . '"'),
         'Report and session filter offer presentations without lecture or attendance details');
-    $rows = \local_web3talents\local\participant_progress_service::summarise([1 => (object)['id' => 1]],
-        [$lecture->id => $lecture, $presentation->id => $presentation],
-        [(object)['userid' => 1, 'sessionid' => $lecture->id, 'grade' => 0],
+    $next = (object)['id' => -1, 'name' => 'Topic 2 Presentations'];
+    $rows = \local_web3talents\local\participant_progress_service::summarise(
+        [(object)['id' => 1], (object)['id' => 2], (object)['id' => 3]],
+        [$lecture->id => $lecture, $presentation->id => $presentation, $next->id => $next],
+        [(object)['userid' => 1, 'sessionid' => $lecture->id, 'grade' => 6],
+         (object)['userid' => 1, 'sessionid' => $next->id, 'grade' => 3],
+         (object)['userid' => 2, 'sessionid' => $presentation->id, 'grade' => 0],
          (object)['userid' => 1, 'sessionid' => $presentation->id, 'grade' => 5.5]]);
-    navigation_check($rows[1]['average'] === 5.5 && count($rows[1]['grades']) === 1 &&
-        !array_key_exists('attendance', $rows[1]), 'Participant rows contain only presentation scores');
+    navigation_check(str_contains($html, 'Total points') && $rows[1]['total'] === 8.5
+        && $rows[1]['average'] === 4.25 && count($rows[1]['grades']) === 2
+        && $rows[2]['total'] === 0.0 && $rows[3]['total'] === null
+        && !array_key_exists('attendance', $rows[1]), 'Totals preserve half-points, exclude lectures and distinguish zero from ungraded');
 } else if ($mode === 'topics') {
     navigation_check(str_contains($html, get_string('no_active_partner_set', 'local_web3talents'))
         && !str_contains($html, 'value="createround"'), 'No poll can open until buddy groups are active');

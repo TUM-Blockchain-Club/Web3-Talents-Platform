@@ -19,11 +19,11 @@ class participant_progress_service {
         return ['sessions' => $sessions, 'rows' => self::summarise($students, $sessions, $grades)];
     }
 
-    /** Calculate the average from recorded presentation grades, including zero scores. */
+    /** Total and average of recorded presentation grades; null means none recorded. */
     public static function summarise(array $students, array $sessions, array $grades): array {
         $rows = [];
         foreach ($students as $student) {
-            $rows[$student->id] = ['student' => $student, 'grades' => [], 'average' => null];
+            $rows[$student->id] = ['student' => $student, 'grades' => [], 'total' => null, 'average' => null];
         }
         foreach ($grades as $record) {
             if (isset($rows[$record->userid], $sessions[$record->sessionid]) && $record->grade !== null
@@ -33,7 +33,8 @@ class participant_progress_service {
         }
         foreach ($rows as &$row) {
             if ($row['grades']) {
-                $row['average'] = array_sum($row['grades']) / count($row['grades']);
+                $row['total'] = array_sum($row['grades']);
+                $row['average'] = $row['total'] / count($row['grades']);
             }
         }
         unset($row);
