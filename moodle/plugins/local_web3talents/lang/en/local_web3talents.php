@@ -94,6 +94,7 @@ $string['dashboard_manage_course_category'] = 'Manage course category';
 $string['dashboard_scheduled_tasks'] = 'Scheduled tasks';
 $string['dashboard_step'] = 'Step';
 $string['dashboard_back'] = '← Back to admin dashboard';
+$string['download_admin_guide'] = 'Download admin guide (PDF)';
 $string['dashboard_weekly_title'] = 'Run the weekly session';
 $string['buddy_groups_title'] = 'Create buddy groups';
 $string['automatic_team_draft'] = 'Automatic team draft';

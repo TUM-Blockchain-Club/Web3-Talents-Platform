@@ -95,6 +95,7 @@ class dashboard implements renderable, templatable {
 
         return [
             'enabled' => $enabled,
+            'adminguideurl' => (new \moodle_url('/local/web3talents/admin_guide.php'))->out(false),
             'canstarthost' => $canstarthost,
             'zoomhosturl' => (new \moodle_url('/local/web3talents/zoom_host.php'))->out(false),
             'setupcards' => $setupcards,
