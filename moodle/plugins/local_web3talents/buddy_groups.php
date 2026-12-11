@@ -67,21 +67,18 @@ $PAGE->set_title(get_string('buddy_groups_title', 'local_web3talents'));
 $PAGE->set_heading(get_string('buddy_groups_title', 'local_web3talents'));
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('buddy_groups_title', 'local_web3talents'));
 echo local_web3talents_action_bar([[
     'url' => new moodle_url('/local/web3talents/index.php'),
     'label' => get_string('dashboard_back', 'local_web3talents'),
 ]]);
-echo html_writer::tag('p', get_string('buddy_groups_intro', 'local_web3talents'));
 
 echo $OUTPUT->box_start('generalbox mb-4');
-echo $OUTPUT->heading('Automatic team draft', 3);
-echo html_writer::tag('p', 'Review the suggested teams before activating them.');
-echo html_writer::link(new moodle_url('/local/web3talents/team_drafts.php'), 'Generate / review team draft', ['class' => 'btn btn-primary']);
+echo html_writer::link(new moodle_url('/local/web3talents/team_drafts.php'), get_string('automatic_team_draft', 'local_web3talents'),
+    ['class' => 'btn btn-primary']);
 echo $OUTPUT->box_end();
-echo $OUTPUT->box_start('generalbox');
-echo $OUTPUT->heading(get_string('manual_partner_setup', 'local_web3talents'), 3);
-echo html_writer::tag('p', get_string('manual_partner_setup_help', 'local_web3talents'));
+echo html_writer::start_tag('details', ['id' => 'manual-partner-setup', 'class' => 'border rounded p-3 mb-3']);
+echo html_writer::tag('summary', get_string('manual_partner_setup', 'local_web3talents'), ['class' => 'fw-bold']);
+echo $OUTPUT->box_start('mt-3');
 if ($active) {
     echo html_writer::div(get_string('manual_partner_setup_warning', 'local_web3talents'), 'alert alert-warning');
 }
@@ -101,8 +98,13 @@ echo html_writer::tag('textarea', '', [
 echo html_writer::tag('button', get_string('create_activate_partner_set', 'local_web3talents'), ['type' => 'submit', 'class' => 'btn btn-primary']);
 echo html_writer::end_tag('form');
 echo $OUTPUT->box_end();
+echo html_writer::end_tag('details');
 
-echo $OUTPUT->heading(get_string('partner_sets', 'local_web3talents'), 3);
+echo html_writer::start_tag('details', ['id' => 'partner-sets', 'class' => 'border rounded p-3 mb-3']);
+echo html_writer::tag('summary', get_string('partner_sets', 'local_web3talents'), ['class' => 'fw-bold']);
+if (!$state['sets']) {
+    echo html_writer::tag('p', get_string('none'), ['class' => 'mt-3 mb-0']);
+}
 foreach ($state['sets'] as $set) {
     echo $OUTPUT->box_start('generalbox mb-3');
     echo $OUTPUT->heading(format_string($set->name) . ((int)$set->active ? ' - ' . get_string('active') : ''), 4);
@@ -116,5 +118,6 @@ foreach ($state['sets'] as $set) {
     }
     echo $OUTPUT->box_end();
 }
+echo html_writer::end_tag('details');
 
 echo $OUTPUT->footer();

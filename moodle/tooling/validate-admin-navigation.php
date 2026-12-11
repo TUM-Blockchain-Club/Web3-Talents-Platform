@@ -114,6 +114,15 @@ if ($mode === 'dashboard') {
     navigation_check(str_contains($html, 'team_drafts.php') && str_contains($html, 'value="createpartnerset"')
         && !str_contains($html, 'value="createround"') && !str_contains($html, 'topic_rounds.php'),
         'Active buddy groups offer team setup without a poll shortcut');
+    $doc = new DOMDocument();
+    @$doc->loadHTML($html);
+    $xpath = new DOMXPath($doc);
+    navigation_check($xpath->query('//a[contains(@href, "team_drafts.php") and not(ancestor::details)]')->length === 1,
+        'Automatic team draft remains directly accessible');
+    navigation_check($xpath->query('//details[@id="manual-partner-setup" and not(@open) and summary]//form[.//textarea[@name="groups"]]')->length === 1,
+        'Manual setup is inside a collapsed disclosure');
+    navigation_check($xpath->query('//details[@id="partner-sets" and not(@open) and summary]//*[contains(text(), "Active buddy group fixture")]')->length > 0,
+        'The active team set is inside a separate collapsed disclosure');
 } else if ($mode === 'progress') {
     navigation_check($PAGE->pagelayout === 'admin' && $PAGE->context->contextlevel === CONTEXT_SYSTEM,
         'Participant progress opens in plugin administration');
