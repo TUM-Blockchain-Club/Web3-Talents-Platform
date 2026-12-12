@@ -77,6 +77,15 @@ try {
     $eligible = drafts::participants($course);
     teamcheck(isset($eligible[$users[0]->id]) && !isset($eligible[$users[1]->id]) && !isset($eligible[$admin->id]),
         'Only explicitly included student admins remain in automatic drafts');
+    require_once($CFG->dirroot . '/local/web3talents/lib.php');
+    require_once($CFG->dirroot . '/blocks/moodleblock.class.php');
+    require_once($CFG->dirroot . '/blocks/web3talents/block_web3talents.php');
+    \core\session\manager::set_user($users[0]);
+    $shortcuts = (new block_web3talents())->get_content()->text;
+    teamcheck(str_contains($shortcuts, '/local/web3talents/index.php') && str_contains($shortcuts, 'my_team.php')
+        && str_contains($shortcuts, 'choose_topic.php') && str_contains($shortcuts, 'my_room.php')
+        && !str_contains($shortcuts, 'mentor_grading.php'), 'Dual-role admin keeps their own participant shortcuts');
+    \core\session\manager::set_user($admin);
     set_user_preference('auth_forcepasswordchange', 1, $users[0]->id);
     $setup = \local_web3talents\local\participant_setup_service::rows($course);
     teamcheck($setup[$users[0]->id]->status === 'pending' && !isset(drafts::participants($course)[$users[0]->id]),

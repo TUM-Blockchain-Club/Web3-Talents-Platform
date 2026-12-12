@@ -93,6 +93,7 @@ class block_web3talents extends block_base {
      * @return array
      */
     private function shortcut_links(): array {
+        global $USER;
         $systemcontext = context_system::instance();
         $course = local_web3talents_get_configured_course();
         $coursecontext = $course ? context_course::instance($course->id) : null;
@@ -104,11 +105,14 @@ class block_web3talents extends block_base {
                 'label' => get_string('block_open_dashboard', 'block_web3talents'),
                 'primary' => true,
             ];
-            // Keep administration tasks in the dashboard, with one entry point here.
-            return $links;
-        }
-
-        if ($coursecontext && has_capability('local/web3talents:viewmentorrooms', $coursecontext)) {
+            // Only explicitly participating admins also need their own student shortcuts.
+            if (!$coursecontext || !is_siteadmin() || !in_array((int)$USER->id,
+                    \local_web3talents\local\participant_setup_service::participant_admin_ids($course->id), true)
+                    || !is_enrolled($coursecontext, $USER, '', true)
+                    || !in_array('student', array_column(get_user_roles($coursecontext, $USER->id, false), 'shortname'), true)) {
+                return $links;
+            }
+        } else if ($coursecontext && has_capability('local/web3talents:viewmentorrooms', $coursecontext)) {
             $links[] = [
                 'url' => new moodle_url('/local/web3talents/mentor_rooms.php'),
                 'label' => get_string('block_mentor_rooms', 'block_web3talents'),

@@ -5,6 +5,12 @@ defined('MOODLE_INTERNAL') || die();
 
 /** Read-only account setup reporting for all current course students. */
 class participant_setup_service {
+    /** Roster exception only. This setting grants no capabilities or enrolments. */
+    public static function participant_admin_ids(int $courseid): array {
+        return array_filter(array_map('intval', explode(',',
+            (string)get_config('local_web3talents', 'participantadmins_' . $courseid))));
+    }
+
     public static function is_activated(?string $appstatus, int $firstaccess, bool $forcepasswordchange, bool $confirmed): bool {
         if ($appstatus !== null) {
             return $appstatus === applicant_service::STATUS_ACCOUNT_ACTIVATED;
@@ -19,8 +25,7 @@ class participant_setup_service {
         $context = \context_course::instance($course->id);
         // This course-scoped exception only affects roster inclusion, never permissions.
         // get_students still requires the student role and an active enrolment.
-        $participantadmins = array_map('intval', explode(',',
-            (string)get_config('local_web3talents', 'participantadmins_' . $course->id)));
+        $participantadmins = self::participant_admin_ids($course->id);
         $students = array_filter(participation_service::get_students($course),
             static function($u) use ($context, $participantadmins): bool {
                 if ($u->suspended) {
