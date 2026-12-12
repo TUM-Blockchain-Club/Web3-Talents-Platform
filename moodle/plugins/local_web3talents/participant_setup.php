@@ -50,7 +50,7 @@ foreach ($status === 'removed' ? $removed : $rows as $row) {
     if ($search !== '' && !str_contains(core_text::strtolower(fullname($row) . ' ' . $row->email), core_text::strtolower($search))) { continue; }
     $actionurl = new moodle_url('/local/web3talents/cohort_membership.php', ['courseid' => $course->id,
         'userid' => $row->userid, 'action' => $status === 'removed' ? 'restore' : 'remove']);
-    $action = $canmanage ? html_writer::link($actionurl, $status === 'removed' ? 'Restore access' : 'Remove from cohort',
+    $action = $canmanage && !is_siteadmin($row->userid) ? html_writer::link($actionurl, $status === 'removed' ? 'Restore access' : 'Remove from cohort',
         ['class' => 'btn btn-sm ' . ($status === 'removed' ? 'btn-outline-primary' : 'btn-outline-danger')]) : '';
     if ($status === 'removed') {
         $record = json_decode($row->removal, true);

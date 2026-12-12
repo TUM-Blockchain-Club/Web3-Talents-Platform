@@ -17,10 +17,21 @@ class participant_setup_service {
         global $DB;
         $course = $course ?? participation_service::get_configured_course();
         $context = \context_course::instance($course->id);
+        // This course-scoped exception only affects roster inclusion, never permissions.
+        // get_students still requires the student role and an active enrolment.
+        $participantadmins = array_map('intval', explode(',',
+            (string)get_config('local_web3talents', 'participantadmins_' . $course->id)));
         $students = array_filter(participation_service::get_students($course),
-            fn($u) => !$u->suspended && !is_siteadmin($u)
-                && !has_capability('local/web3talents:viewmentorrooms', $context, $u->id)
-                && !has_capability('local/web3talents:manage', $context, $u->id));
+            static function($u) use ($context, $participantadmins): bool {
+                if ($u->suspended) {
+                    return false;
+                }
+                if (is_siteadmin($u)) {
+                    return in_array((int)$u->id, $participantadmins, true);
+                }
+                return !has_capability('local/web3talents:viewmentorrooms', $context, $u->id)
+                    && !has_capability('local/web3talents:manage', $context, $u->id);
+            });
         if (!$students) { return []; }
         [$insql, $params] = $DB->get_in_or_equal(array_keys($students), SQL_PARAMS_NAMED, 'setupstudent');
         $apps = $DB->get_records_sql("SELECT id, userid, status FROM {local_web3talents_app}

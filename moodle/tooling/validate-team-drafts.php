@@ -70,6 +70,20 @@ try {
     $DB->set_field('user', 'suspended', 1, ['id' => $users[11]->id]);
     $manual->enrol_user($instance, $admin->id, $studentrole);
     teamcheck(count(drafts::participants($course)) === 9, 'Includes manual students; excludes dual-role mentor, admin, suspended and test users');
+    $originaladmins = $CFG->siteadmins;
+    $CFG->siteadmins .= ',' . $users[0]->id . ',' . $users[1]->id;
+    $key = 'participantadmins_' . $course->id;
+    set_config($key, (string)$users[0]->id, 'local_web3talents');
+    $eligible = drafts::participants($course);
+    teamcheck(isset($eligible[$users[0]->id]) && !isset($eligible[$users[1]->id]) && !isset($eligible[$admin->id]),
+        'Only explicitly included student admins remain in automatic drafts');
+    set_user_preference('auth_forcepasswordchange', 1, $users[0]->id);
+    $setup = \local_web3talents\local\participant_setup_service::rows($course);
+    teamcheck($setup[$users[0]->id]->status === 'pending' && !isset(drafts::participants($course)[$users[0]->id]),
+        'A pending student admin is counted but cannot enter the draft');
+    unset_user_preference('auth_forcepasswordchange', $users[0]->id);
+    unset_config($key, 'local_web3talents');
+    $CFG->siteadmins = $originaladmins;
     $DB->set_field('user', 'firstaccess', 0, ['id' => $users[8]->id]);
     set_user_preference('auth_forcepasswordchange', 1, $users[7]->id);
     teamcheck(count(drafts::participants($course)) === 7

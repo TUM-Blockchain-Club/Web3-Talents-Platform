@@ -9,15 +9,13 @@ class team_draft_service {
 
     public static function participants(\stdClass $course): array {
         global $CFG;
-        $context = \context_course::instance($course->id);
+        // Share the roster's role and enrolment checks, including explicit dual-role students.
         $setup = participant_setup_service::rows($course);
         // Optional deployment-only exclusions; never put personal email addresses in source control.
         $excludedemails = array_map('strtolower', $CFG->web3talents_excluded_participant_emails ?? []);
-        return array_filter(participation_service::get_students($course), static function($u) use ($context, $setup, $excludedemails): bool {
+        return array_filter(participation_service::get_students($course), static function($u) use ($setup, $excludedemails): bool {
             return isset($setup[$u->id]) && $setup[$u->id]->status === 'activated'
-                && !$u->suspended && !is_siteadmin($u)
-                && !has_capability('local/web3talents:viewmentorrooms', $context, $u->id)
-                && !has_capability('local/web3talents:manage', $context, $u->id)
+                && !$u->suspended
                 && !get_user_preferences('web3talents_internal_test', false, $u->id)
                 && !preg_match('/\btest\b/i', $u->firstname . ' ' . $u->lastname)
                 && !in_array(strtolower($u->email), $excludedemails, true);
