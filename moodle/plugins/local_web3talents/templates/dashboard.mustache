@@ -25,6 +25,7 @@
                     <div class="card-body p-4 py-lg-5">
                         <p class="fw-semibold text-muted mb-3">{{#str}}dashboard_step, local_web3talents{{/str}} {{step}}</p>
                         <h3 class="h3 mb-0"><a class="stretched-link" href="{{url}}">{{label}} <span aria-hidden="true">→</span></a></h3>
+                        {{#status}}{{> local_web3talents/weekly_status }}{{/status}}
                     </div>
                 </div>
             </li>
@@ -38,6 +39,7 @@
         <div class="card mb-4">
             <div class="card-body p-4">
                 <h3 class="h4 mb-0"><a class="stretched-link" href="{{progressurl}}">{{#str}}participant_progress, local_web3talents{{/str}} <span aria-hidden="true">→</span></a></h3>
+                {{#ratingsstatus}}{{> local_web3talents/weekly_status }}{{/ratingsstatus}}
             </div>
         </div>
     </section>

@@ -1,0 +1,19 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    @template local_web3talents/weekly_status
+
+    Status badge for one admin checklist item: a colour and a word, never colour alone.
+
+    Example context (json):
+    {
+        "tone": "active",
+        "classes": "text-bg-primary",
+        "label": "Open",
+        "detail": "3/8 groups chose a topic · closes 18/12/26, 18:00"
+    }
+}}
+<div class="w3t-status d-flex flex-wrap align-items-center gap-2 mt-3" data-w3t-status="{{tone}}">
+    <span class="badge rounded-pill {{classes}}"><span class="visually-hidden">{{#str}}status_label, local_web3talents{{/str}} </span>{{label}}</span>
+    {{#detail}}<span class="small text-muted">{{detail}}</span>{{/detail}}
+</div>

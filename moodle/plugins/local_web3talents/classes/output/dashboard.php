@@ -37,6 +37,38 @@ class dashboard implements renderable, templatable {
     }
 
     /**
+     * Turn a weekly status into template data: a coloured badge with a word, plus optional detail.
+     *
+     * @param array|null $status Entry from weekly_status_service::describe().
+     * @return array|null
+     */
+    private function badge(?array $status): ?array {
+        if (!$status) {
+            return null;
+        }
+        $classes = [
+            \local_web3talents\local\weekly_status_service::TONE_DONE => 'text-bg-success',
+            \local_web3talents\local\weekly_status_service::TONE_ACTIVE => 'text-bg-primary',
+            \local_web3talents\local\weekly_status_service::TONE_TODO => 'text-bg-warning',
+            \local_web3talents\local\weekly_status_service::TONE_IDLE => 'text-bg-light border',
+        ];
+        $format = static fn(int $time): string => userdate($time, get_string('strftimedatetimeshort', 'langconfig'));
+        $a = $status['detaila'];
+        if (is_int($a) && $status['detailkey'] === 'status_detail_opens') {
+            $a = $format($a);
+        } else if (is_object($a) && isset($a->time)) {
+            $a = clone $a;
+            $a->time = $format((int)$a->time);
+        }
+        return [
+            'tone' => $status['tone'],
+            'classes' => $classes[$status['tone']],
+            'label' => get_string('status_' . $status['state'], 'local_web3talents'),
+            'detail' => $status['detailkey'] ? get_string($status['detailkey'], 'local_web3talents', $a) : '',
+        ];
+    }
+
+    /**
      * Export real configuration and task links; step numbers are guidance, not progress.
      *
      * @param renderer_base $output Renderer.
@@ -58,8 +90,11 @@ class dashboard implements renderable, templatable {
         if ($canstarthost) {
             $weeklylinks[] = $this->link('/local/web3talents/zoom_host.php', 'zoom_host');
         }
+        $statuses = $course ? \local_web3talents\local\weekly_status_service::describe(
+            \local_web3talents\local\weekly_status_service::facts((int)$course->id), time()) : [];
         foreach ($weeklylinks as $index => &$link) {
             $link['step'] = $index + 1;
+            $link['status'] = $this->badge($statuses[['poll', 'rooms'][$index] ?? ''] ?? null);
         }
         unset($link);
 
@@ -102,6 +137,7 @@ class dashboard implements renderable, templatable {
             'addparticipanturl' => (new \moodle_url('/local/web3talents/add_participant.php'))->out(false),
             'manageparticipantsurl' => (new \moodle_url('/local/web3talents/participant_setup.php'))->out(false),
             'progressurl' => (new \moodle_url('/local/web3talents/participant_progress.php'))->out(false),
+            'ratingsstatus' => $this->badge($statuses['ratings'] ?? null),
             'setuptotal' => $setup['total'] ?? 0,
             'status' => get_string($enabled ? 'dashboard_status_enabled' : 'dashboard_status_disabled', 'local_web3talents'),
             'coursefound' => (bool)$course,
