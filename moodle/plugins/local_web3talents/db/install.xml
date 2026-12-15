@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/web3talents/db" VERSION="2026120700" COMMENT="XMLDB file for local_web3talents"
+<XMLDB PATH="local/web3talents/db" VERSION="2026121500" COMMENT="XMLDB file for local_web3talents"
     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
 >
@@ -408,6 +408,24 @@
         <INDEX NAME="sessionresultuser" UNIQUE="true" FIELDS="sessionid,resultid,userid"/>
         <INDEX NAME="roomid" UNIQUE="false" FIELDS="roomid"/>
         <INDEX NAME="gradedby" UNIQUE="false" FIELDS="gradedby"/>
+      </INDEXES>
+    </TABLE>
+    <TABLE NAME="local_w3t_speaker_rating" COMMENT="One 1-5 star lecture speaker rating per student and lecture session; admin-only.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="sessionid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="rating" TYPE="int" LENGTH="2" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="comment" TYPE="text" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="sessionuserid" UNIQUE="true" FIELDS="sessionid,userid"/>
+        <INDEX NAME="userid" UNIQUE="false" FIELDS="userid"/>
       </INDEXES>
     </TABLE>
   </TABLES>

@@ -147,6 +147,7 @@ class dashboard implements renderable, templatable {
             'followupurl' => (new \moodle_url('/local/web3talents/follow_up.php'))->out(false),
             'hasflagged' => (bool)$flaggedcount,
             'flaggedcount' => (int)$flaggedcount,
+            'speakerratingsurl' => (new \moodle_url('/local/web3talents/speaker_ratings.php'))->out(false),
             'setuptotal' => $setup['total'] ?? 0,
             'status' => get_string($enabled ? 'dashboard_status_enabled' : 'dashboard_status_disabled', 'local_web3talents'),
             'coursefound' => (bool)$course,

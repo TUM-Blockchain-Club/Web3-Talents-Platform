@@ -1,0 +1,57 @@
+/* Lecture speaker rating: one purple accent, no extra decoration. */
+.w3t-rating .w3t-stars {
+    display: inline-flex;
+    flex-direction: row-reverse;
+    gap: .25rem;
+}
+.w3t-rating .w3t-stars input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+.w3t-rating .w3t-stars label {
+    font-size: 2.25rem;
+    line-height: 1;
+    color: #d6d0e6;
+    cursor: pointer;
+}
+.w3t-rating .w3t-stars input:checked ~ label,
+.w3t-rating .w3t-stars label:hover,
+.w3t-rating .w3t-stars label:hover ~ label {
+    color: #6d28d9;
+}
+.w3t-rating .w3t-stars input:focus-visible + label {
+    outline: 2px solid #6d28d9;
+    outline-offset: 2px;
+    border-radius: .25rem;
+}
+.w3t-rating-report .w3t-dist {
+    min-width: 11rem;
+}
+.w3t-rating-report .w3t-dist-row {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    font-size: .8125rem;
+}
+.w3t-rating-report .w3t-dist-label {
+    color: #6d28d9;
+    white-space: nowrap;
+}
+.w3t-rating-report .w3t-dist-track {
+    flex: 1;
+    height: .5rem;
+    background: #eae6f7;
+    border-radius: .25rem;
+    overflow: hidden;
+}
+.w3t-rating-report .w3t-dist-fill {
+    display: block;
+    height: 100%;
+    background: #6d28d9;
+}
+.w3t-rating-report .w3t-dist-count {
+    min-width: 1.5rem;
+    text-align: right;
+}

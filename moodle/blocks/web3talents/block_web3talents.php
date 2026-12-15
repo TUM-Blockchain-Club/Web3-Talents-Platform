@@ -151,6 +151,11 @@ class block_web3talents extends block_base {
                 'label' => get_string('block_my_room', 'block_web3talents'),
                 'primary' => false,
             ];
+            $links[] = [
+                'url' => new moodle_url('/local/web3talents/rate_lecture.php'),
+                'label' => get_string('speaker_rating_title', 'local_web3talents'),
+                'primary' => false,
+            ];
         }
 
         return $links;

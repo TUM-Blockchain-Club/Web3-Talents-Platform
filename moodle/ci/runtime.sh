@@ -21,7 +21,7 @@ for mode in dashboard add-participant participants buddy-groups topics rooms app
   "${dc[@]}" exec -T web php /opt/web3talents/tooling/validate-admin-navigation.php "--$mode"
 done
 "${dc[@]}" exec -T -e W3T_ZOOM_TEST=1 web php /opt/web3talents/tooling/validate-zoom-host.php
-for test in topic-poll team-drafts generated-room-mentors mentor-session-selection room-exports; do
+for test in topic-poll team-drafts generated-room-mentors mentor-session-selection room-exports speaker-ratings; do
   "${dc[@]}" exec -T web php admin/cli/purge_caches.php
   "${dc[@]}" exec -T web php "/opt/web3talents/tooling/validate-${test}.php"
 done
