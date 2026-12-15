@@ -25,3 +25,21 @@ hard-coded exclusions into that setting before replacing the team service.
 
 These source-control cleanups do not change production configuration or resend
 past emails. Existing private send journals remain authoritative.
+
+## Image alt texts on the course page
+
+`add-image-alt-texts.php` finds every image in the configured course's stored HTML
+(course and section descriptions, activity descriptions, page content, book
+chapters) whose `<img>` has no alt attribute, or one that only repeats the file name.
+
+1. `php /opt/web3talents/tooling/add-image-alt-texts.php --write-map=/tmp/alt-texts.json`
+   prints counts and writes a review file with each image's location, file and the
+   text just before it.
+2. Fill in `"alt"` for each entry: one short sentence on what the image shows and why
+   it matters there (for example `"Merkle tree: four transaction hashes combined into
+   one root"`), or `""` for a purely decorative image. Entries left as `null` are skipped.
+3. `php /opt/web3talents/tooling/add-image-alt-texts.php --map=/tmp/alt-texts.json --apply --expect-state=<fingerprint from step 1>`
+
+Only the alt attribute changes; the rest of the stored HTML stays byte for byte, a
+private backup is written first and no emails are sent. Moodle's own activity icons
+next to each activity name are not stored course content and are not touched.
