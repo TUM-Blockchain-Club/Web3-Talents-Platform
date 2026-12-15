@@ -123,6 +123,14 @@ if ($mode === 'dashboard') {
         navigation_check(str_ends_with($link->getAttribute('href'), '/local/web3talents/' . $filename),
             'Weekly actions start with the topic poll and room assignments');
     }
+    foreach (['Not started', 'Waiting for poll'] as $i => $word) {
+        $badge = $xpath->query('.//*[@data-w3t-status]/span[contains(@class, "badge")]', $cards->item($i))->item(0);
+        navigation_check($badge && str_contains($badge->textContent, $word),
+            'Weekly step shows its status as a coloured word: ' . $word);
+    }
+    navigation_check($xpath->query('.//a[contains(@href, "participant_progress.php")]/ancestor::div[contains(@class, "card-body")]'
+        . '//*[@data-w3t-status]/span[contains(@class, "badge") and contains(., "Waiting for rooms")]', $weekly)->length === 1,
+        'Presentation grades shows the ratings status');
     foreach ($cards as $card) {
         navigation_check($xpath->query('.//a[@href and contains(@class, "stretched-link")]', $card)->length === 1
             && $xpath->query('.//p', $card)->length === 1, 'Each weekly card has its step number and action only');
