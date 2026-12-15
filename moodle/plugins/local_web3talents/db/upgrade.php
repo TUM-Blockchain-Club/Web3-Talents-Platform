@@ -456,5 +456,17 @@ function xmldb_local_web3talents_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026120700, 'local', 'web3talents');
     }
 
+    if ($oldversion < 2026121500) {
+        $xml = new xmldb_file(__DIR__ . '/install.xml');
+        if (!$xml->loadXMLStructure()) {
+            throw new coding_exception('Cannot load speaker rating schema');
+        }
+        $table = $xml->getStructure()->getTable('local_w3t_speaker_rating');
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+        upgrade_plugin_savepoint(true, 2026121500, 'local', 'web3talents');
+    }
+
     return true;
 }

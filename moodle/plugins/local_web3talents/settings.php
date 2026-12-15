@@ -128,6 +128,13 @@ $ADMIN->add('local_web3talents_cat_weekly', $page(
     'local/web3talents:manage'
 ));
 
+$ADMIN->add('local_web3talents_cat_weekly', $page(
+    'local_web3talents_speaker_ratings',
+    'speaker_ratings',
+    'speaker_ratings.php',
+    'local/web3talents:manage'
+));
+
 // Mentor-facing pages. Grouped separately because mentors reach them through the course
 // navigation rather than through this menu.
 $ADMIN->add('local_web3talents_cat', new admin_category(

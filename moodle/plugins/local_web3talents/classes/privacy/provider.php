@@ -120,6 +120,13 @@ class provider implements metadata_provider {
             'gradedby' => 'privacy:metadata:local_w3t_room_grade:gradedby',
         ], 'privacy:metadata:local_w3t_room_grade');
 
+        $collection->add_database_table('local_w3t_speaker_rating', [
+            'userid' => 'privacy:metadata:local_w3t_speaker_rating:userid',
+            'rating' => 'privacy:metadata:local_w3t_speaker_rating:rating',
+            'comment' => 'privacy:metadata:local_w3t_speaker_rating:comment',
+            'timemodified' => 'privacy:metadata:local_w3t_speaker_rating:timemodified',
+        ], 'privacy:metadata:local_w3t_speaker_rating');
+
         return $collection;
     }
 }
