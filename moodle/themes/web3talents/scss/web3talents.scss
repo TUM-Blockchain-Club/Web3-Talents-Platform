@@ -3,25 +3,9 @@
 // The public overview page this file used to style was retired; its styles live in
 // docs/archive/overview-page/overview.scss if that page is ever brought back.
 
-$web3t-ink: #101417;
-$web3t-muted: #5a646d;
-$web3t-line: #d8dee3;
-$web3t-panel: #f7f9fb;
-$web3t-teal: #0b6f68;
-$web3t-coral: #c94f44;
-$web3t-gold: #c99a2e;
-$web3t-sky: #287ea7;
-
-:root {
-    --web3t-ink: #{$web3t-ink};
-    --web3t-muted: #{$web3t-muted};
-    --web3t-line: #{$web3t-line};
-    --web3t-panel: #{$web3t-panel};
-    --web3t-teal: #{$web3t-teal};
-    --web3t-coral: #{$web3t-coral};
-    --web3t-gold: #{$web3t-gold};
-    --web3t-sky: #{$web3t-sky};
-}
+// Colours, type and radii come only from the $w3t-* tokens in pre.scss, which Moodle
+// compiles into the same stylesheet before this file. Do not add hex values here: add or
+// reuse a token instead, so the whole platform keeps one palette.
 
 // Login page artwork.
 //
@@ -66,8 +50,8 @@ html body.pagelayout-login #page #loginlogo {
     align-items: center;
     gap: 14px;
     margin-bottom: 32px;
-    color: #1c1730;
-    font: 600 clamp(22px, 4vw, 30px)/1.2 system-ui, sans-serif;
+    color: $w3t-text;
+    font: 600 clamp(22px, 4vw, 30px)/1.2 $headings-font-family;
 }
 
 .web3t-login-symbol {
@@ -110,14 +94,14 @@ html body.pagelayout-course #region-main {
 }
 
 html body.pagelayout-course .course-content .course-section {
-    background: #fff;
-    border: 1px solid #dbd4ee;
-    border-radius: 12px;
+    background: $w3t-surface;
+    border: 1px solid $w3t-border;
+    border-radius: $border-radius-lg;
     margin-bottom: 16px;
 }
 
 html body.pagelayout-course .course-content .course-section .course-section {
-    background: #f9f8fc;
+    background: $w3t-bg;
 }
 
 html body.pagelayout-course .course-content .activity-item {
@@ -161,9 +145,9 @@ html body.pagelayout-incourse #page-header .breadcrumb {
 }
 
 html body.pagelayout-incourse #region-main > [role="main"] {
-    background: #fff;
-    border: 1px solid #dbd4ee;
-    border-radius: 12px;
+    background: $w3t-surface;
+    border: 1px solid $w3t-border;
+    border-radius: $border-radius-lg;
     padding: clamp(16px, 3vw, 28px);
     min-width: 0;
 }
@@ -171,4 +155,45 @@ html body.pagelayout-incourse #region-main > [role="main"] {
 // Single-section pages do not get the usual course-section content padding.
 html body#page-course-view-section-topics .course-section > .section-item > .content > [data-for="sectioninfo"] {
     padding: 20px 24px 4px;
+}
+
+// Course page: the current topic comes first and stands out; the others start collapsed
+// (see local_web3talents\course_hooks). Only the visual order changes, so the course index,
+// keyboard order of each section and editing mode stay as Moodle builds them.
+html body.pagelayout-course:not(.editing) .course-content [data-for="course_sectionlist"] {
+    display: flex;
+    flex-direction: column;
+}
+
+html body.pagelayout-course:not(.editing) .course-content [data-for="course_sectionlist"] > .course-section.current {
+    order: -1;
+}
+
+html body.pagelayout-course .course-content .course-section.current {
+    background: $w3t-accent-soft;
+    border-color: $w3t-accent;
+    box-shadow: inset 4px 0 0 $w3t-accent;
+}
+
+// Status badges: a colour and a word, never colour alone. Rendered by
+// local_web3talents\output\status_badge with Bootstrap's text-bg-* fills, which take their
+// colours from the status tokens. The dot repeats the tone for quick scanning.
+.badge.w3t-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    font-family: $font-family-sans-serif;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: normal;
+    text-align: left;
+}
+
+.badge.w3t-status::before {
+    content: "";
+    flex: 0 0 auto;
+    width: 0.5em;
+    height: 0.5em;
+    border-radius: 50%;
+    background: currentColor;
 }

@@ -18,6 +18,7 @@ require_once($CFG->libdir . '/adminlib.php');
 require_once($CFG->dirroot . '/local/web3talents/lib.php');
 
 use local_web3talents\local\topic_round_service;
+use local_web3talents\output\status_badge;
 
 admin_externalpage_setup('local_web3talents_topic_rounds');
 
@@ -63,7 +64,9 @@ function web3t_topic_rounds_table(array $rounds, array $state, moodle_url $url):
         }
         $roundtable->data[] = [
             format_string($round->name),
-            s($round->status),
+            status_badge::render(get_string_manager()->string_exists('topic_round_status_' . $round->status, 'local_web3talents')
+                ? get_string('topic_round_status_' . $round->status, 'local_web3talents') : $round->status,
+                status_badge::round_tone($round->status)),
             \local_web3talents\local\display_date::datetime((int)$round->opentime),
             \local_web3talents\local\display_date::datetime((int)$round->closetime),
             implode(', ', $topiclabels),

@@ -31,7 +31,7 @@ final class invitation_template {
         <p>If you need help, reply to this email.</p>
         <p>See you soon,<br><strong>The Web3 Talents Team</strong></p>
         HTML;
-        $html = '<!doctype html><html><body style="margin:0;background:#fff;color:#242138;font-family:Arial,Helvetica,sans-serif;">'
+        $html = '<!doctype html><html><body style="margin:0;background:#fff;color:#1c1730;font-family:Arial,Helvetica,sans-serif;">'
             . '<div style="max-width:600px;margin:32px auto;padding:0 24px;line-height:1.65;font-size:16px;">'
             . '<p style="font-size:22px;"><strong>Web3 Talents</strong></p>' . $body . '</div></body></html>';
         return ['subject' => 'Web3 Talents: your account for ' . clean_param($course->fullname, PARAM_NOTAGS),
@@ -57,10 +57,10 @@ final class invitation_template {
         $freshurl = s($fallback);
         $setupaction = $preview
             ? '<strong>Choose your password (preview only)</strong>'
-            : '<a href="' . $setupurl . '" style="color:#4721a8;text-decoration:underline;"><strong>Choose your password</strong></a>';
+            : '<a href="' . $setupurl . '" style="color:#6d28d9;text-decoration:underline;"><strong>Choose your password</strong></a>';
         $linknote = $preview
             ? 'This is a team-review preview, not an account invitation. The password action is intentionally disabled. Each participant will receive their own secure password-creation link.'
-            : 'This secure link is valid for ' . $expiry . '. If it expires, <a href="' . $freshurl . '" style="color:#4721a8;">request a fresh link</a> using the email address from your application.';
+            : 'This secure link is valid for ' . $expiry . '. If it expires, <a href="' . $freshurl . '" style="color:#6d28d9;">request a fresh link</a> using the email address from your application.';
         $body = <<<HTML
         <p>Hi {$firstname},</p>
         <p><strong>Congratulations, you’re in!</strong> We’re thrilled to welcome you to <strong>Blockchain Fundamentals 1</strong>, our free, 20-week programme.</p>
@@ -79,22 +79,22 @@ final class invitation_template {
         <p>Use your <strong>full name from your application</strong> on both Zoom and Moodle so coordinators and mentors can easily identify you.</p>
         <h3 style="font-size:22px;line-height:1.35;margin:28px 0 10px;font-weight:700;">4. Join your cohort’s WhatsApp community</h3>
         <p>Please join the <strong>WhatsApp community specifically for your Blockchain Fundamentals 1 cohort</strong> to connect with your fellow participants before kick-off.</p>
-        <p><a href="https://chat.whatsapp.com/LAYZdrkfg5tAxZVVyILj9e" style="color:#4721a8;">Join your cohort’s WhatsApp community</a></p>
+        <p><a href="https://chat.whatsapp.com/LAYZdrkfg5tAxZVVyILj9e" style="color:#6d28d9;">Join your cohort’s WhatsApp community</a></p>
         <p>Our first session is <strong>Wednesday, 2 December 2026 at 18:00 Berlin time</strong>. Sessions take place online on Wednesdays and usually last <strong>around 1 hour</strong>. Please reserve <strong>up to 1.5 hours</strong> for each session.</p>
         <h2 style="font-size:20px;margin-top:28px;">🌟 Share the exciting news!</h2>
         <p>Celebrate your achievement by creating your customised acceptance post:</p>
-        <p>✨ <a href="https://www.web3-talents.com/card" style="color:#4721a8;">Your Web3 Talents card</a></p>
+        <p>✨ <a href="https://www.web3-talents.com/card" style="color:#6d28d9;">Your Web3 Talents card</a></p>
         <p>Tag us on LinkedIn so we can celebrate with you!</p>
         <h2 style="font-size:20px;margin-top:28px;">🔗 Dive in early</h2>
         <p>Connect with us and start networking ahead of kick-off:</p>
         <ul style="padding-left:22px;">
-        <li><strong>LinkedIn:</strong> <a href="https://www.linkedin.com/company/web-3-talents/" style="color:#4721a8;">Web3 Talents</a></li>
-        <li><strong>Website:</strong> <a href="https://www.web3-talents.com/" style="color:#4721a8;">web3-talents.com</a></li>
+        <li><strong>LinkedIn:</strong> <a href="https://www.linkedin.com/company/web-3-talents/" style="color:#6d28d9;">Web3 Talents</a></li>
+        <li><strong>Website:</strong> <a href="https://www.web3-talents.com/" style="color:#6d28d9;">web3-talents.com</a></li>
         </ul>
         <p>We can’t wait to embark on this journey with you!</p>
         <p>See you very soon,<br><strong>The Web3 Talents Team</strong> 🪩 🎉</p>
         HTML;
-        $html = '<!doctype html><html><body style="margin:0;background:#fff;color:#242138;font-family:Arial,Helvetica,sans-serif;">'
+        $html = '<!doctype html><html><body style="margin:0;background:#fff;color:#1c1730;font-family:Arial,Helvetica,sans-serif;">'
             . '<div style="max-width:600px;margin:32px auto;padding:0 24px;line-height:1.65;font-size:16px;">'
             . '<p style="font-size:22px;margin-bottom:28px;"><strong>Web3 Talents</strong></p>'
             . $body . '</div></body></html>';

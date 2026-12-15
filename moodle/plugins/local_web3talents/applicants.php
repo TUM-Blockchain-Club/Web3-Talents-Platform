@@ -6,6 +6,7 @@ require_once(__DIR__ . '/lib.php');
 
 use local_web3talents\form\applicant_form;
 use local_web3talents\local\applicant_service;
+use local_web3talents\output\status_badge;
 use local_web3talents\local\application_review_service as reviews;
 
 admin_externalpage_setup('local_web3talents_applicants');
@@ -88,7 +89,8 @@ foreach ($applicants as $applicant) {
     $summary = reviews::summary((int)$applicant->id);
     $status = $applicant->status;
     $row = new html_table_row([s($applicant->firstname . ' ' . $applicant->lastname), s($applicant->email),
-        s($applicant->cohortid), s($statuses[$status] ?? $status),
+        s($applicant->cohortid),
+        status_badge::render($statuses[$status] ?? $status, status_badge::applicant_tone($status)),
         $applicant->activatedtime ? s(\local_web3talents\local\display_date::datetime((int)$applicant->activatedtime))
             : s(get_string($status === applicant_service::STATUS_ACCOUNT_ACTIVATED
                 ? 'setup_time_unavailable' : 'setup_not_activated', 'local_web3talents')),
