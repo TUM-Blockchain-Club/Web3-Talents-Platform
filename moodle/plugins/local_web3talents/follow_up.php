@@ -7,7 +7,7 @@
 // (at your option) any later version.
 
 /**
- * Read-only admin follow-up: unexcused absence counts and the review flag.
+ * Read-only admin follow-up: unexcused absence counts, the review flag and mentor FLAG: notes.
  *
  * Nothing on this page unenrols, suspends or emails a participant.
  *
@@ -58,34 +58,64 @@ echo html_writer::end_tag('form');
 $shown = array_filter($rows, static fn(array $row): bool => $flaggedonly ? $row['flagged'] : ($row['unexcused'] || $row['excused']));
 if (!$shown) {
     echo html_writer::tag('p', get_string('follow_up_none', 'local_web3talents'));
-    echo $OUTPUT->footer();
-    return;
+} else {
+    $table = new html_table();
+    $table->head = [
+        get_string('student', 'local_web3talents'),
+        get_string('follow_up_unexcused', 'local_web3talents'),
+        get_string('follow_up_excused', 'local_web3talents'),
+        get_string('follow_up_missed', 'local_web3talents'),
+        get_string('follow_up_status', 'local_web3talents'),
+    ];
+    foreach ($shown as $row) {
+        $student = $row['student'];
+        $missed = [];
+        foreach ($row['unexcused'] as $session) {
+            $missed[] = html_writer::link(new moodle_url('/local/web3talents/participation.php', ['sessionid' => $session->id]),
+                format_string($session->name)) . ' · ' . userdate($session->sessiondate, get_string('strftimedate', 'langconfig'));
+        }
+        $table->data[] = [
+            s(fullname($student)) . '<br>' . s($student->email),
+            count($row['unexcused']),
+            count($row['excused']),
+            $missed ? implode('<br>', $missed) : '—',
+            $row['flagged']
+                ? html_writer::span(get_string('follow_up_flag', 'local_web3talents', $threshold), 'badge bg-danger')
+                : '—',
+        ];
+    }
+    echo html_writer::div(html_writer::table($table), 'table-responsive');
 }
 
-$table = new html_table();
-$table->head = [
-    get_string('student', 'local_web3talents'),
-    get_string('follow_up_unexcused', 'local_web3talents'),
-    get_string('follow_up_excused', 'local_web3talents'),
-    get_string('follow_up_missed', 'local_web3talents'),
-    get_string('follow_up_status', 'local_web3talents'),
-];
-foreach ($shown as $row) {
-    $student = $row['student'];
-    $missed = [];
-    foreach ($row['unexcused'] as $session) {
-        $missed[] = html_writer::link(new moodle_url('/local/web3talents/participation.php', ['sessionid' => $session->id]),
-            format_string($session->name)) . ' · ' . userdate($session->sessiondate, get_string('strftimedate', 'langconfig'));
-    }
-    $table->data[] = [
-        s(fullname($student)) . '<br>' . s($student->email),
-        count($row['unexcused']),
-        count($row['excused']),
-        $missed ? implode('<br>', $missed) : '—',
-        $row['flagged']
-            ? html_writer::span(get_string('follow_up_flag', 'local_web3talents', $threshold), 'badge bg-danger')
-            : '—',
+// Mentor concerns: notes the grading rubric asks mentors to prefix with "FLAG:".
+$concerns = follow_up_service::load_flag_notes($course);
+echo $OUTPUT->heading(get_string('follow_up_concerns', 'local_web3talents'), 3, 'mt-4');
+echo html_writer::tag('p', get_string('follow_up_concerns_intro', 'local_web3talents'));
+if (!$concerns) {
+    echo html_writer::tag('p', get_string('follow_up_concerns_none', 'local_web3talents'));
+} else {
+    $authors = $DB->get_records_list('user', 'id', array_unique(array_column($concerns, 'authorid')));
+    $concerntable = new html_table();
+    $concerntable->head = [
+        get_string('student', 'local_web3talents'),
+        get_string('session', 'local_web3talents'),
+        get_string('follow_up_concern_note', 'local_web3talents'),
+        get_string('follow_up_concern_by', 'local_web3talents'),
     ];
+    foreach ($concerns as $concern) {
+        $student = $concern['student'];
+        $session = $concern['session'];
+        $page = $concern['source'] === 'grading' ? '/local/web3talents/mentor_grading.php' : '/local/web3talents/participation.php';
+        $author = $authors[$concern['authorid']] ?? null;
+        $concerntable->data[] = [
+            s(fullname($student)) . '<br>' . s($student->email),
+            html_writer::link(new moodle_url($page, ['sessionid' => $session->id]), format_string($session->name))
+                . '<br>' . get_string('follow_up_source_' . $concern['source'], 'local_web3talents')
+                . ' · ' . userdate($session->sessiondate, get_string('strftimedate', 'langconfig')),
+            nl2br(s($concern['text'])),
+            $author ? s(fullname($author)) : '—',
+        ];
+    }
+    echo html_writer::div(html_writer::table($concerntable), 'table-responsive');
 }
-echo html_writer::div(html_writer::table($table), 'table-responsive');
 echo $OUTPUT->footer();

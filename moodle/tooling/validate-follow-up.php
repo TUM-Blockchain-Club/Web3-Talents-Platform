@@ -33,6 +33,21 @@ followupcheck(array_keys($rows[1]['unexcused']) === [12, 11, 10], 'Missed sessio
 $none = followup::absences($students, $sessions, []);
 followupcheck(!array_filter($none, static fn($row) => $row['flagged'] || $row['unexcused']),
     'Sessions without records are never treated as absences');
+followupcheck(followup::is_flag_note('FLAG: not engaging') && followup::is_flag_note("Camera on.\nflag: lost on topic")
+    && !followup::is_flag_note('No flags today') && !followup::is_flag_note('REDFLAG: typo') && !followup::is_flag_note(''),
+    'Only notes with a FLAG: prefix raise a concern');
+$note = function (string $source, int $userid, int $sessionid, string $notes, int $time): object {
+    return (object)['source' => $source, 'userid' => $userid, 'sessionid' => $sessionid, 'notes' => $notes,
+        'authorid' => 7, 'timemodified' => $time];
+};
+$concerns = followup::flag_notes($students, $sessions, [
+    $note('grading', 1, 10, 'FLAG: did not present', 5), $note('grading', 2, 10, 'Great visuals', 6),
+    $note('attendance', 2, 13, ' FLAG: left after ten minutes ', 7), $note('grading', 99, 10, 'FLAG: not enrolled', 8),
+    $note('grading', 1, 99, 'FLAG: other course', 9),
+]);
+followupcheck(count($concerns) === 2 && $concerns[0]['session']->id === 10 && $concerns[1]['session']->id === 13
+    && $concerns[1]['text'] === 'FLAG: left after ten minutes' && $concerns[1]['source'] === 'attendance',
+    'Grading and attendance FLAG: notes form one list, newest session first, roster only');
 $source = file_get_contents(__DIR__ . '/../plugins/local_web3talents/classes/local/follow_up_service.php')
     . file_get_contents(__DIR__ . '/../plugins/local_web3talents/follow_up.php');
 followupcheck(!preg_match('/->\s*(unenrol_user|update_user_enrol|delete_records|update_record|insert_record|set_field)\b|\b(email_to_user|message_send)\s*\(/', $source),

@@ -13,7 +13,8 @@ defined('MOODLE_INTERNAL') || die();
 /**
  * Read-only participant follow-up for the organising team.
  *
- * Counts unexcused absences and flags participants who reach the agreed threshold.
+ * Counts unexcused absences and flags participants who reach the agreed threshold, and
+ * collects mentor notes marked "FLAG:" into one list.
  * A flag is only a marker for the team: nothing here unenrols, suspends or emails anyone.
  *
  * @package    local_web3talents
@@ -105,6 +106,83 @@ class follow_up_service {
         // Stable sort keeps the roster's name order within the same count.
         uasort($rows, static fn(array $a, array $b): int => count($b['unexcused']) <=> count($a['unexcused']));
         return $rows;
+    }
+
+    /**
+     * Mentor notes marked with "FLAG:" for the course, newest first.
+     *
+     * Reads presentation feedback from each session's current room allocation and
+     * attendance notes. Callers must already have checked local/web3talents:manage.
+     *
+     * @param \stdClass $course Course.
+     * @return array
+     */
+    public static function load_flag_notes(\stdClass $course): array {
+        global $DB;
+
+        $sessions = participation_service::get_sessions((int)$course->id);
+        $students = participation_service::get_students($course);
+        $records = [];
+        foreach ($sessions as $session) {
+            $resultid = mentor_room_access::session_result_id((int)$session->id);
+            if (!$resultid) {
+                continue;
+            }
+            foreach (mentor_grading_service::get_grades_by_user((int)$session->id, $resultid) as $grade) {
+                $records[] = (object)['source' => 'grading', 'sessionid' => $grade->sessionid, 'userid' => $grade->userid,
+                    'notes' => $grade->notes, 'authorid' => $grade->gradedby, 'timemodified' => $grade->timemodified];
+            }
+        }
+        $attendance = $DB->get_records_sql('SELECT a.id, a.sessionid, a.userid, a.notes, a.markedby, a.timemodified
+              FROM {local_w3t_attendance} a
+              JOIN {local_w3t_session} s ON s.id = a.sessionid
+             WHERE s.courseid = :courseid AND ' . $DB->sql_like('a.notes', ':flag', false),
+            ['courseid' => $course->id, 'flag' => '%FLAG:%']);
+        foreach ($attendance as $record) {
+            $records[] = (object)['source' => 'attendance', 'sessionid' => $record->sessionid, 'userid' => $record->userid,
+                'notes' => $record->notes, 'authorid' => $record->markedby, 'timemodified' => $record->timemodified];
+        }
+        return self::flag_notes($students, $sessions, $records);
+    }
+
+    /**
+     * Keep notes that raise a concern with the "FLAG:" prefix, as the grading rubric asks.
+     *
+     * @param array $students Enrolled participants keyed by user id.
+     * @param array $sessions Sessions keyed by id.
+     * @param array $records Notes with source, sessionid, userid, notes, authorid and timemodified.
+     * @return array Entries with student, session, source, text, authorid and timemodified; newest first.
+     */
+    public static function flag_notes(array $students, array $sessions, array $records): array {
+        $entries = [];
+        foreach ($records as $record) {
+            $userid = (int)$record->userid;
+            $sessionid = (int)$record->sessionid;
+            if (!isset($students[$userid], $sessions[$sessionid]) || !self::is_flag_note((string)$record->notes)) {
+                continue;
+            }
+            $entries[] = [
+                'student' => $students[$userid],
+                'session' => $sessions[$sessionid],
+                'source' => (string)$record->source,
+                'text' => trim((string)$record->notes),
+                'authorid' => (int)$record->authorid,
+                'timemodified' => (int)$record->timemodified,
+            ];
+        }
+        usort($entries, static fn(array $a, array $b): int =>
+            [(int)$b['session']->sessiondate, $b['timemodified']] <=> [(int)$a['session']->sessiondate, $a['timemodified']]);
+        return $entries;
+    }
+
+    /**
+     * Whether a note raises a concern: "FLAG:" at the start of the note or of any word.
+     *
+     * @param string $notes Note text.
+     * @return bool
+     */
+    public static function is_flag_note(string $notes): bool {
+        return (bool)preg_match('/(?:^|\s)FLAG:/i', $notes);
     }
 
     /**

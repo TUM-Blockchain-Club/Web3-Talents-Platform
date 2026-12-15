@@ -56,7 +56,8 @@ if ($mode === 'follow-up') {
             'Follow-up fixture ' . $i, time() - ($i + 1) * DAYSECS, '', get_admin()->id);
         foreach ($pair as $j => $status) {
             $DB->insert_record('local_w3t_attendance', ['sessionid' => $fsession->id, 'userid' => $followupusers[$j],
-                'status' => $status, 'source' => 'manual', 'participation' => 0, 'notes' => '',
+                'status' => $status, 'source' => 'manual', 'participation' => 0,
+                'notes' => $i === 0 && $j === 0 ? 'FLAG: fixture concern' : 'No flag here',
                 'markedby' => get_admin()->id, 'timecreated' => time(), 'timemodified' => time()]);
         }
     }
@@ -205,6 +206,8 @@ if ($mode === 'dashboard') {
         'Three unexcused absences flag a participant; an excused absence does not count');
     navigation_check(str_contains($html, 'never removes or messages anyone') && !str_contains($html, 'unenrol'),
         'The page states that the team decides and offers no removal action');
+    navigation_check($xpath->query('//tr[contains(., "Synthetic Flagged") and contains(., "FLAG: fixture concern")]')->length === 1
+        && !str_contains($html, 'No flag here'), 'Mentor FLAG: notes are listed and other notes are not');
     $ids = \local_web3talents\local\follow_up_service::flagged_user_ids($fixturecourse);
     navigation_check(in_array($followupusers[0], $ids) && !in_array($followupusers[1], $ids),
         'The dashboard count uses the same flag');
