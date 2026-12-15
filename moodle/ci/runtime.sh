@@ -16,7 +16,7 @@ trap '"${dc[@]}" down --volumes' EXIT
   --adminpass='Synthetic-CI-Only!42' --adminemail=ci@example.invalid \
   --fullname='Isolated regression fixtures' --shortname=CI
 "${dc[@]}" exec -T web php /opt/web3talents/ci/bootstrap.php
-for mode in dashboard add-participant participants buddy-groups topics rooms applicants progress zoom-host course settings; do
+for mode in dashboard add-participant participants buddy-groups topics rooms applicants progress follow-up zoom-host course settings; do
   "${dc[@]}" exec -T web php admin/cli/purge_caches.php
   "${dc[@]}" exec -T web php /opt/web3talents/tooling/validate-admin-navigation.php "--$mode"
 done

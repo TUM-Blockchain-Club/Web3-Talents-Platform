@@ -128,6 +128,12 @@ class dashboard implements renderable, templatable {
             }
         }
 
+        // The flag only marks people for the team; it never changes enrolment.
+        $flaggedcount = null;
+        if ($course && has_capability('local/web3talents:manage', \context_course::instance($course->id))) {
+            $flaggedcount = count(\local_web3talents\local\follow_up_service::flagged_user_ids($course));
+        }
+
         return [
             'enabled' => $enabled,
             'adminguideurl' => (new \moodle_url('/local/web3talents/admin_guide.php'))->out(false),
@@ -138,6 +144,9 @@ class dashboard implements renderable, templatable {
             'manageparticipantsurl' => (new \moodle_url('/local/web3talents/participant_setup.php'))->out(false),
             'progressurl' => (new \moodle_url('/local/web3talents/participant_progress.php'))->out(false),
             'ratingsstatus' => $this->badge($statuses['ratings'] ?? null),
+            'followupurl' => (new \moodle_url('/local/web3talents/follow_up.php'))->out(false),
+            'hasflagged' => (bool)$flaggedcount,
+            'flaggedcount' => (int)$flaggedcount,
             'setuptotal' => $setup['total'] ?? 0,
             'status' => get_string($enabled ? 'dashboard_status_enabled' : 'dashboard_status_disabled', 'local_web3talents'),
             'coursefound' => (bool)$course,

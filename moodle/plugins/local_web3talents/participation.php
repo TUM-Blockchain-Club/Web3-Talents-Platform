@@ -248,6 +248,11 @@ if ($selectedsession) {
         exit;
     }
     $zoomtotals = \local_web3talents\local\zoom_attendance_service::totals((int)$selectedsession->id);
+    // Program admins see who has reached the unexcused-absence threshold; mentors do not.
+    $flaggedusers = $isprogramadmin
+        ? array_flip(\local_web3talents\local\follow_up_service::flagged_user_ids($course)) : [];
+    $flaglabel = get_string('follow_up_flag', 'local_web3talents',
+        \local_web3talents\local\follow_up_service::ABSENCE_FLAG_THRESHOLD);
     $statuses = ['' => 'Not recorded'] + participation_service::attendance_statuses();
     echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false)]);
     echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'saveattendance']);
@@ -264,7 +269,9 @@ if ($selectedsession) {
     foreach ($students as $student) {
         $record = $attendance[(int)$student->id] ?? null;
         $table->data[] = [
-            fullname($student),
+            s(fullname($student)) . (isset($flaggedusers[(int)$student->id])
+                ? ' ' . html_writer::link(new moodle_url('/local/web3talents/follow_up.php', ['flagged' => 1]),
+                    $flaglabel, ['class' => 'badge bg-danger']) : ''),
             s($student->email),
             html_writer::select($record ? participation_service::attendance_statuses() : $statuses,
                 "status[{$student->id}]", $record->status ?? '', false, ['class' => 'form-select']),

@@ -42,6 +42,12 @@
                 {{#ratingsstatus}}{{> local_web3talents/weekly_status }}{{/ratingsstatus}}
             </div>
         </div>
+        <div class="card mb-4">
+            <div class="card-body p-4">
+                <h3 class="h4 mb-0"><a class="stretched-link" href="{{followupurl}}">{{#str}}follow_up, local_web3talents{{/str}} <span aria-hidden="true">→</span></a></h3>
+                {{#hasflagged}}<p class="mb-0 mt-2"><span class="badge bg-danger">{{flaggedcount}}</span> {{#str}}follow_up_dashboard_flagged, local_web3talents{{/str}}</p>{{/hasflagged}}
+            </div>
+        </div>
     </section>
     <details class="w3t-admin-section border rounded p-3 mb-3">
         <summary class="fw-bold mb-2" id="w3t-setup-title">{{#str}}setup_title, local_web3talents{{/str}}</summary>
