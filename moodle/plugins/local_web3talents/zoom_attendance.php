@@ -51,7 +51,7 @@ echo $OUTPUT->notification(get_string('zoom_attendance_state_' . $state, 'local_
     in_array($state, ['disabled', 'error'], true) ? 'warning' : 'info');
 $lastcheck = (int)get_config('local_web3talents', 'zoom_attendance_lastcheck');
 if ($lastcheck) {
-    echo html_writer::tag('p', 'Last sync check: ' . userdate($lastcheck));
+    echo html_writer::tag('p', 'Last sync check: ' . \local_web3talents\local\display_date::datetime((int)$lastcheck));
 }
 if ((int)get_config('local_web3talents', 'zoom_attendance_unmapped')) {
     echo $OUTPUT->notification('Some meeting occurrences could not be matched uniquely to a Moodle session. '
@@ -82,7 +82,7 @@ if (!$rows) {
         $form .= html_writer::tag('button', 'Save match', ['class' => 'btn btn-secondary mt-2', 'type' => 'submit']);
         $form .= html_writer::end_tag('form');
         $table->data[] = [s($row->displayname) . '<br>' . s($row->email ?: 'Email not provided by Zoom'),
-            userdate($row->starttime), round(zoom_attendance_math::seconds(json_decode($row->intervals, true)) / 60, 1) . ' min',
+            \local_web3talents\local\display_date::datetime((int)$row->starttime), round(zoom_attendance_math::seconds(json_decode($row->intervals, true)) / 60, 1) . ' min',
             s($row->decision), $form];
     }
     echo html_writer::table($table);

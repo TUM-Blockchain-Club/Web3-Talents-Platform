@@ -32,7 +32,6 @@ $PAGE->set_title(get_string('mentor_room_assignments', 'local_web3talents'));
 $PAGE->set_heading(get_string('mentor_room_assignments', 'local_web3talents'));
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('mentor_room_assignments', 'local_web3talents'));
 
 $result = room_assignment_service::get_latest_result_for_course((int)$course->id);
 if (!$result) {

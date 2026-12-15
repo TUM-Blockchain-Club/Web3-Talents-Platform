@@ -122,7 +122,6 @@ $PAGE->set_heading(get_string('mentor_grading', 'local_web3talents'));
 $PAGE->requires->js(new moodle_url('/local/web3talents/mentor_grading.js'));
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('mentor_grading', 'local_web3talents'));
 if ($unknownsession) {
     $requestedrecord = $DB->get_record('local_w3t_session', ['id' => $requested, 'courseid' => $course->id]);
     $lecture = $requestedrecord && participation_service::is_lecture_session($requestedrecord);
@@ -160,7 +159,7 @@ if (!$sessions || !$sessionid) {
 }
 $sessionoptions = [];
 foreach ($sessions as $session) {
-    $sessionoptions[(int)$session->id] = format_string($session->name) . ' - ' . userdate($session->sessiondate, get_string('strftimedatetimeshort'));
+    $sessionoptions[(int)$session->id] = format_string($session->name) . ' - ' . \local_web3talents\local\display_date::datetime((int)$session->sessiondate);
 }
 if (count($sessionoptions) > 1) {
     echo html_writer::start_tag('form', ['method' => 'get', 'action' => $url->out(false), 'class' => 'mb-3']);

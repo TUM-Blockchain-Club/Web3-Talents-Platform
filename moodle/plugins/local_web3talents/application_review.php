@@ -175,7 +175,7 @@ foreach ($DB->get_records('local_w3t_app_comment', ['applicantid' => $id], 'time
     $author = $DB->get_record('user', ['id' => $entry->reviewerid]);
     echo html_writer::start_div('border-bottom py-2');
     echo html_writer::tag('strong', s($author ? fullname($author) : get_string('deleteduser', 'local_web3talents')));
-    echo html_writer::tag('p', s(userdate($entry->timecreated)) . ' · ' .
+    echo html_writer::tag('p', s(\local_web3talents\local\display_date::datetime((int)$entry->timecreated)) . ' · ' .
         s(get_string('review_action_' . $entry->action, 'local_web3talents')));
     echo html_writer::tag('p', nl2br(s($entry->body)), ['class' => 'text-break']);
     echo html_writer::end_div();

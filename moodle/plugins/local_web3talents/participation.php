@@ -124,7 +124,6 @@ $PAGE->set_title(get_string('participation', 'local_web3talents'));
 $PAGE->set_heading(get_string('participation', 'local_web3talents'));
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('participation', 'local_web3talents'));
 echo html_writer::tag('p', get_string('participation_intro', 'local_web3talents'), ['class' => 'lead']);
 if ($unknownsession) {
     echo $OUTPUT->notification(get_string('error_unknown_session', 'local_web3talents'), \core\output\notification::NOTIFY_WARNING);
@@ -159,7 +158,7 @@ echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'v
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
 echo html_writer::div(
     html_writer::label(get_string('session_name', 'local_web3talents'), 'sessionname') .
-    html_writer::empty_tag('input', ['id' => 'sessionname', 'name' => 'sessionname', 'type' => 'text', 'class' => 'form-control', 'value' => 'Live session ' . userdate(time(), '%Y-%m-%d')]),
+    html_writer::empty_tag('input', ['id' => 'sessionname', 'name' => 'sessionname', 'type' => 'text', 'class' => 'form-control', 'value' => 'Live session ' . \local_web3talents\local\display_date::date(time())]),
     'col-md-4'
 );
 echo html_writer::div(
@@ -188,7 +187,7 @@ if (!$sessions) {
 
 $sessionoptions = [];
 foreach ($sessions as $session) {
-    $sessionoptions[(int)$session->id] = format_string($session->name) . ' - ' . userdate($session->sessiondate, get_string('strftimedatetimeshort'));
+    $sessionoptions[(int)$session->id] = format_string($session->name) . ' - ' . \local_web3talents\local\display_date::datetime((int)$session->sessiondate);
 }
 echo html_writer::start_tag('form', ['method' => 'get', 'action' => $url->out(false), 'class' => 'mb-3']);
 echo html_writer::label(get_string('select_session', 'local_web3talents'), 'sessionid', false, ['class' => 'me-2']);

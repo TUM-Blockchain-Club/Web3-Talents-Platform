@@ -174,7 +174,6 @@ $PAGE->set_heading(get_string('room_assignments', 'local_web3talents'));
 $PAGE->requires->js(new moodle_url('/local/web3talents/room_assignments.js'));
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('room_assignments', 'local_web3talents'));
 echo local_web3talents_action_bar([
     [
         'url' => new moodle_url('/local/web3talents/index.php'),
@@ -227,7 +226,7 @@ $selectedsessionid = room_mentor_service::default_session_id((int)$course->id,
 $sessionoptions = [];
 foreach (\local_web3talents\local\participation_service::get_mentor_sessions((int)$course->id) as $session) {
     $available = count(mentor_grading_service::get_available_mentors($course, (int)$session->id));
-    $sessionoptions[$session->id] = $session->name . ' · ' . userdate($session->sessiondate)
+    $sessionoptions[$session->id] = $session->name . ' · ' . \local_web3talents\local\display_date::datetime((int)$session->sessiondate)
         . ' · ' . get_string('room_mentors_available_count', 'local_web3talents', $available);
 }
 

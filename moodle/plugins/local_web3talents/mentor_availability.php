@@ -66,7 +66,6 @@ $PAGE->set_title(get_string('mentor_availability', 'local_web3talents'));
 $PAGE->set_heading(get_string('mentor_availability', 'local_web3talents'));
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('mentor_availability', 'local_web3talents'));
 echo html_writer::tag('p', get_string('mentor_availability_intro', 'local_web3talents'), ['class' => 'lead']);
 
 echo local_web3talents_action_bar([
@@ -114,7 +113,7 @@ foreach ($sessions as $session) {
     $own = $availability[(int)$USER->id] ?? null;
     $table->data[] = [
         format_string($session->name),
-        userdate($session->sessiondate, get_string('strftimedatetimeshort')),
+        \local_web3talents\local\display_date::datetime((int)$session->sessiondate),
         html_writer::select(['' => get_string('choose')] + $statuses, "availability[{$session->id}]", $own->availability ?? '', false, ['class' => 'form-select']),
         html_writer::empty_tag('input', ['name' => "notes[{$session->id}]", 'type' => 'text', 'class' => 'form-control', 'value' => $own->notes ?? '']),
         availability_responses::render($mentors, $availability),

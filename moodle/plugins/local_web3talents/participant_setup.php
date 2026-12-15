@@ -22,7 +22,6 @@ $rows = \local_web3talents\local\participant_setup_service::rows();
 $counts = \local_web3talents\local\participant_setup_service::overview($rows);
 $counts['removed'] = count($removed);
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('setup_title', 'local_web3talents'));
 echo html_writer::link(new moodle_url('/local/web3talents/add_participant.php'), get_string('direct_add_participant', 'local_web3talents'), ['class' => 'btn btn-primary mb-3']);
 echo html_writer::link(new moodle_url('/local/web3talents/index.php'), get_string('admin_dashboard', 'local_web3talents'), ['class' => 'btn btn-outline-secondary mb-3']);
 echo html_writer::start_div('d-flex flex-wrap gap-2 mb-3');
@@ -55,12 +54,12 @@ foreach ($status === 'removed' ? $removed : $rows as $row) {
     if ($status === 'removed') {
         $record = json_decode($row->removal, true);
         $table->data[] = [s(fullname($row)), s($row->email), 'Course suspension', 'Removed from cohort',
-            userdate($record['removedat'], get_string('strftimedatetimeshort', 'langconfig')), $action];
+            \local_web3talents\local\display_date::datetime((int)$record['removedat']), $action];
         continue;
     }
     $table->data[] = [s(fullname($row)), s($row->email), get_string('setup_source_' . $row->source, 'local_web3talents'),
         get_string('setup_' . $row->status, 'local_web3talents'),
-        $row->activatedtime ? userdate($row->activatedtime, get_string('strftimedatetimeshort', 'langconfig'))
+        $row->activatedtime ? \local_web3talents\local\display_date::datetime((int)$row->activatedtime)
             : get_string($row->status === 'activated' ? 'setup_time_unavailable' : 'setup_not_activated', 'local_web3talents'), $action];
 }
 echo html_writer::start_div('table-responsive');

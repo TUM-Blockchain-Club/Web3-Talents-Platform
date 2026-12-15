@@ -39,7 +39,6 @@ if ($data = $form->get_data()) {
 }
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('agreement_title', 'local_web3talents'));
 echo html_writer::tag('p', get_string('agreement_intro', 'local_web3talents'), ['class' => 'lead']);
 echo $OUTPUT->box(format_text(agreement_service::current_text(), FORMAT_MARKDOWN), 'generalbox');
 $form->display();

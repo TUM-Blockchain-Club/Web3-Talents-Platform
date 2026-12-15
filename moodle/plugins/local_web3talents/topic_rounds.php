@@ -64,8 +64,8 @@ function web3t_topic_rounds_table(array $rounds, array $state, moodle_url $url):
         $roundtable->data[] = [
             format_string($round->name),
             s($round->status),
-            userdate($round->opentime),
-            userdate($round->closetime),
+            \local_web3talents\local\display_date::datetime((int)$round->opentime),
+            \local_web3talents\local\display_date::datetime((int)$round->closetime),
             implode(', ', $topiclabels),
             $actions,
         ];
@@ -117,7 +117,6 @@ $PAGE->set_title(get_string('create_topic_poll', 'local_web3talents'));
 $PAGE->set_heading(get_string('create_topic_poll', 'local_web3talents'));
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('create_topic_poll', 'local_web3talents'));
 echo local_web3talents_action_bar([[
     'url' => new moodle_url('/local/web3talents/index.php'),
     'label' => get_string('dashboard_back', 'local_web3talents'),

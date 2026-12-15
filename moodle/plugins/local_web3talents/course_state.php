@@ -35,7 +35,6 @@ $course = $state['course'];
 $choice = $state['choice'];
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('course_state', 'local_web3talents'));
 echo html_writer::tag('p', get_string('course_state_intro', 'local_web3talents'), ['class' => 'lead']);
 
 $coursecontext = context_course::instance($course->id);
