@@ -40,6 +40,11 @@ $w3t-success:         #0f766e;
 $w3t-warning:         #9a6700;
 $w3t-danger:          #b3261e;
 
+// Elevation. Two soft, purple-tinted shadows: a resting one for cards and panels, and a
+// slightly deeper one for hover on clickable cards. Nothing else on the platform floats.
+$w3t-shadow-sm:       0 1px 2px rgba(28, 23, 48, 0.04), 0 1px 3px rgba(28, 23, 48, 0.06);
+$w3t-shadow-md:       0 4px 12px rgba(28, 23, 48, 0.08), 0 1px 3px rgba(28, 23, 48, 0.06);
+
 // ---------------------------------------------------------------------------
 // Typography
 // ---------------------------------------------------------------------------
@@ -108,10 +113,22 @@ $focus-ring-color:      rgba($w3t-accent, 0.35);
 $focus-ring-width:      0.2rem;
 
 // ---------------------------------------------------------------------------
+// Buttons
+// ---------------------------------------------------------------------------
+// Slightly heavier labels and a little more room, so buttons read as buttons next to links.
+// The secondary variant is restyled in web3talents.scss as a light outlined button.
+
+$btn-font-weight:         500;
+$btn-padding-y:           0.45rem;
+$btn-padding-x:           1rem;
+$btn-padding-y-sm:        0.25rem;
+$btn-padding-x-sm:        0.65rem;
+
+// ---------------------------------------------------------------------------
 // Surfaces
 // ---------------------------------------------------------------------------
 // The page is tinted rather than white, so panels are pinned to pure white explicitly. That
-// small difference is what separates a card from the page behind it without needing a shadow.
+// small difference, plus a faint shadow ($w3t-shadow-sm), separates a card from the page.
 
 $card-bg:                 $w3t-surface;
 $card-border-color:       $w3t-border;

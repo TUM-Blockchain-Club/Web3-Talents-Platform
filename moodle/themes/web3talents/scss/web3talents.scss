@@ -108,48 +108,80 @@ html body.pagelayout-course .course-content .activity-item {
     background: transparent;
 }
 
-// Activity pages use incourse, not course. Remove the inherited white outer
-// frame on both layouts so the header, tabs and content share the same canvas.
-html body.pagelayout-incourse #page.drawers .main-inner,
-html body.pagelayout-incourse #page-header,
-html body.pagelayout-incourse #region-main {
-    background: transparent;
-    border: 0;
-    box-shadow: none;
+// Every other page follows one pattern: the breadcrumb, title and tabs sit on the canvas,
+// and the page content is a single white panel underneath, all on the same left edge.
+// Boost instead wraps the page in a white frame, gives the content a tinted fill and centres
+// the header and tabs at a narrower width than the content, which is what made plugin and
+// admin pages look misaligned. The course page is excluded: its sections are the panels.
+$w3t-framed-layouts: incourse, base, standard, admin, report, mycourses, mypublic, coursecategory, frontpage, mydashboard;
+$w3t-content-maxwidth: 1280px;
+
+@each $layout in $w3t-framed-layouts {
+    html body.pagelayout-#{$layout} {
+        #page.drawers .main-inner {
+            background: transparent;
+            border: 0;
+            box-shadow: none;
+            width: 100%;
+            max-width: $w3t-content-maxwidth;
+            margin-inline: auto;
+            padding-inline: clamp(16px, 3vw, 32px);
+        }
+
+        #page-header,
+        .secondary-navigation,
+        .secondary-navigation .navigation .nav-tabs,
+        #region-main,
+        .activity-header {
+            background: transparent;
+            border-left: 0;
+            border-right: 0;
+            box-shadow: none;
+            max-width: none;
+            width: 100%;
+            margin-inline: 0;
+            padding-inline: 0;
+        }
+
+        #page-header .breadcrumb {
+            margin-inline: 0;
+            padding-inline: 0;
+            max-width: 100%;
+        }
+
+        #region-main {
+            border: 0;
+        }
+    }
 }
 
-html body.pagelayout-incourse #page.drawers .main-inner {
-    max-width: 1100px;
-    width: 100%;
-    margin-inline: auto;
-    padding-inline: clamp(16px, 3vw, 32px);
-}
-
-html body.pagelayout-incourse #page-header,
-html body.pagelayout-incourse .secondary-navigation,
-html body.pagelayout-incourse #region-main {
+// Wide report tables keep the full width of the screen.
+html body.pagelayout-report #page.drawers .main-inner {
     max-width: none;
-    width: 100%;
-    margin-inline: 0;
+}
+
+// The content panel. The dashboard is left out on purpose: its blocks are already cards.
+@each $layout in $w3t-framed-layouts {
+    @if $layout != mydashboard {
+        html body.pagelayout-#{$layout} #region-main > [role="main"] {
+            background: $w3t-surface;
+            border: 1px solid $w3t-border;
+            border-radius: $border-radius-lg;
+            box-shadow: $w3t-shadow-sm;
+            padding: clamp(16px, 3vw, 28px);
+            min-width: 0;
+        }
+    }
+}
+
+// On the dashboard the block cards line up with the page title.
+html body.pagelayout-mydashboard #region-main > [role="main"] {
     padding-inline: 0;
 }
 
-html body.pagelayout-incourse #region-main > .activity-header {
-    margin-inline: 0;
-}
-
-html body.pagelayout-course #page-header .breadcrumb,
-html body.pagelayout-incourse #page-header .breadcrumb {
+html body.pagelayout-course #page-header .breadcrumb {
     margin-inline: 0;
     max-width: 100%;
-}
-
-html body.pagelayout-incourse #region-main > [role="main"] {
-    background: $w3t-surface;
-    border: 1px solid $w3t-border;
-    border-radius: $border-radius-lg;
-    padding: clamp(16px, 3vw, 28px);
-    min-width: 0;
 }
 
 // Single-section pages do not get the usual course-section content padding.
@@ -196,4 +228,174 @@ html body.pagelayout-course .course-content .course-section.current {
     height: 0.5em;
     border-radius: 50%;
     background: currentColor;
+}
+
+// ---------------------------------------------------------------------------
+// Components: one look for cards, buttons, tables and shortcut lists
+// ---------------------------------------------------------------------------
+
+// Cards and course sections share the resting shadow, so every panel lifts off the page the
+// same way.
+.card,
+html body.pagelayout-course .course-content .course-section {
+    box-shadow: $w3t-shadow-sm;
+}
+
+html body.pagelayout-course .course-content .course-section .course-section {
+    box-shadow: none;
+}
+
+// A card that is one big link (the admin dashboard steps) reacts on hover, so it is
+// obvious that the whole card can be clicked.
+.card:has(> .card-body .stretched-link),
+.card:has(.stretched-link) {
+    transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out, transform 0.15s ease-in-out;
+}
+
+.card:has(.stretched-link):hover {
+    border-color: $w3t-accent;
+    box-shadow: $w3t-shadow-md;
+    transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .card:has(.stretched-link):hover {
+        transform: none;
+    }
+}
+
+// Buttons. Primary stays the solid purple; secondary becomes a light outlined button in the
+// same family, instead of Bootstrap's heavy grey fill. Both get the same radius and a short
+// colour transition.
+.btn {
+    border-radius: $border-radius;
+    letter-spacing: 0.01em;
+}
+
+.btn-primary {
+    box-shadow: $w3t-shadow-sm;
+}
+
+.btn-secondary,
+.btn-outline-secondary {
+    --bs-btn-color: #{$w3t-text};
+    --bs-btn-bg: #{$w3t-surface};
+    --bs-btn-border-color: #{$w3t-border};
+    --bs-btn-hover-color: #{$w3t-accent-dark};
+    --bs-btn-hover-bg: #{$w3t-accent-soft};
+    --bs-btn-hover-border-color: #{$w3t-accent};
+    --bs-btn-active-color: #{$w3t-accent-dark};
+    --bs-btn-active-bg: #{$w3t-accent-soft};
+    --bs-btn-active-border-color: #{$w3t-accent};
+    --bs-btn-disabled-color: #{$w3t-text-muted};
+    --bs-btn-disabled-bg: #{$w3t-surface};
+    --bs-btn-disabled-border-color: #{$w3t-border};
+    --bs-btn-focus-shadow-rgb: 109, 40, 217;
+}
+
+// The search button in the page header is an icon on the accent fill; keep it square with
+// the field it belongs to.
+.input-group > .btn {
+    box-shadow: none;
+}
+
+// Tables on the Web3 Talents pages: a quiet header row and comfortable rows.
+.path-local-web3talents #region-main .table,
+.path-local-web3talents #region-main .generaltable {
+    --bs-table-bg: transparent;
+    vertical-align: middle;
+}
+
+.path-local-web3talents #region-main .table > thead th,
+.path-local-web3talents #region-main .generaltable > thead th {
+    background: $w3t-surface-sunken;
+    color: $w3t-text;
+    font-weight: 600;
+    font-size: 0.875rem;
+    border-bottom: 1px solid $w3t-border;
+}
+
+.path-local-web3talents #region-main .table > thead th:first-child,
+.path-local-web3talents #region-main .generaltable > thead th:first-child {
+    border-top-left-radius: $border-radius-sm;
+}
+
+.path-local-web3talents #region-main .table > thead th:last-child,
+.path-local-web3talents #region-main .generaltable > thead th:last-child {
+    border-top-right-radius: $border-radius-sm;
+}
+
+.path-local-web3talents #region-main .table > tbody > tr:hover > *,
+.path-local-web3talents #region-main .generaltable > tbody > tr:hover > * {
+    background: rgba($w3t-accent-soft, 0.6);
+}
+
+// Row actions stay on one line instead of wrapping into a two-line button.
+.path-local-web3talents #region-main .table .btn,
+.path-local-web3talents #region-main .generaltable .btn {
+    white-space: nowrap;
+}
+
+// Dashboard shortcut block: the links line up with the block title and read as a list of
+// destinations rather than loose text.
+.block_web3talents .content ul.list-unstyled {
+    padding-left: 0;
+    margin-left: 0;
+}
+
+.block_web3talents .content ul.list-unstyled > li > a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.75rem;
+    border-radius: $border-radius;
+    color: $w3t-text;
+    text-decoration: none;
+}
+
+.block_web3talents .content ul.list-unstyled > li > a::after {
+    content: "\2192";
+    color: $w3t-accent;
+}
+
+.block_web3talents .content ul.list-unstyled > li > a.fw-bold {
+    color: $w3t-accent-dark;
+}
+
+.block_web3talents .content ul.list-unstyled > li + li {
+    border-top: 1px solid $w3t-border;
+}
+
+.block_web3talents .content ul.list-unstyled > li > a:hover,
+.block_web3talents .content ul.list-unstyled > li > a:focus-visible {
+    background: $w3t-accent-soft;
+}
+
+// Login: the password field matches the username field instead of stopping at Moodle's
+// default narrow width.
+html body.pagelayout-login #page .login-form #password,
+html body.pagelayout-login #page .login-form .toggle-sensitive-wrapper .input-group {
+    width: 100%;
+    max-width: none;
+}
+
+// Page titles break between words, never inside one ("Applicat-ions" on a phone), and get a
+// little smaller on narrow screens so the header search still fits beside them.
+html body #page-header h1 {
+    word-break: normal;
+    overflow-wrap: normal;
+    hyphens: none;
+}
+
+@media (max-width: 575.98px) {
+    html body #page-header h1 {
+        font-size: 1.5rem;
+    }
+}
+
+// Buttons placed one after another directly in the page keep a gap when they wrap onto two
+// lines on a phone.
+.path-local-web3talents #region-main [role="main"] > .btn {
+    margin-bottom: 0.5rem;
 }
