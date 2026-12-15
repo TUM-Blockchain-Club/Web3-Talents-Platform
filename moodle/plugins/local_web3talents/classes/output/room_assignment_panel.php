@@ -33,7 +33,7 @@ class room_assignment_panel {
         }
         if ($sessionid) {
             $session = \local_web3talents\local\participation_service::get_session($sessionid);
-            $html .= \html_writer::tag('p', s($session->name) . ' · ' . userdate($session->sessiondate));
+            $html .= \html_writer::tag('p', s($session->name) . ' · ' . \local_web3talents\local\display_date::datetime((int)$session->sessiondate));
         }
         $coursecontext = \context_course::instance($state['round']->courseid);
         if ($sessionid && has_capability('local/web3talents:manage', $coursecontext)

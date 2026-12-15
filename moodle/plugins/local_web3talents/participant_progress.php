@@ -29,20 +29,19 @@ $PAGE->set_title(get_string('participant_progress', 'local_web3talents'));
 $PAGE->set_heading(get_string('participant_progress', 'local_web3talents'));
 $PAGE->set_cacheable(false);
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('participant_progress', 'local_web3talents'));
 echo html_writer::link(new moodle_url('/local/web3talents/index.php'), '← Back to admin dashboard', ['class' => 'btn btn-secondary mb-3']);
 if (!$data['sessions']) {
     echo html_writer::tag('p', 'No presentation sessions yet.');
     echo $OUTPUT->footer();
     return;
 }
-echo html_writer::tag('p', 'Participants: ' . count($data['rows']) . ' · Checked: ' . userdate(time()));
+echo html_writer::tag('p', 'Participants: ' . count($data['rows']) . ' · Checked: ' . \local_web3talents\local\display_date::datetime(time()));
 echo html_writer::start_tag('form', ['method' => 'get', 'action' => $url->out(false), 'class' => 'mb-4 d-flex flex-wrap gap-2']);
 echo html_writer::tag('label', 'Search name or email', ['for' => 'progress-search']);
 echo html_writer::empty_tag('input', ['id' => 'progress-search', 'name' => 'q', 'value' => $q, 'type' => 'search', 'class' => 'form-control w-auto']);
 $options = [0 => 'All presentations'];
 foreach ($data['sessions'] as $s) {
-    $options[$s->id] = s($s->name) . ' · ' . userdate($s->sessiondate, get_string('strftimedate', 'langconfig'));
+    $options[$s->id] = s($s->name) . ' · ' . \local_web3talents\local\display_date::date((int)$s->sessiondate);
 }
 echo html_writer::select($options, 'sessionid', $sessionid, false, ['aria-label' => 'Presentation session', 'class' => 'form-select w-auto']);
 echo html_writer::tag('button', 'Filter', ['class' => 'btn btn-primary', 'type' => 'submit']);
@@ -53,7 +52,7 @@ $table = new html_table();
 $table->head = ['Participant', 'Total points', 'Average / 6', 'Scores recorded'];
 foreach ($sessions as $s) {
     $actionlink = html_writer::link(new moodle_url('/local/web3talents/mentor_grading.php', ['sessionid' => $s->id]), 'Open grading');
-    $table->head[] = s($s->name) . '<br>' . userdate($s->sessiondate, get_string('strftimedate', 'langconfig')) . '<br>' . $actionlink;
+    $table->head[] = s($s->name) . '<br>' . \local_web3talents\local\display_date::date((int)$s->sessiondate) . '<br>' . $actionlink;
 }
 foreach ($data['rows'] as $row) {
     $student = $row['student'];

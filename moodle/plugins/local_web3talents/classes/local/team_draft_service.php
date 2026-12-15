@@ -60,7 +60,7 @@ class team_draft_service {
         if (count($students) < 2) { throw new \moodle_exception('team_draft_too_few', 'local_web3talents'); }
         $draft = ['groups' => team_generator::generate(array_keys($students), self::history((int)$course->id)),
             'fingerprint' => self::fingerprint($course), 'revision' => bin2hex(random_bytes(16)),
-            'name' => 'Teams ' . userdate(time(), '%Y-%m-%d'), 'created' => time()];
+            'name' => 'Team set ' . display_date::date(time()), 'created' => time()];
         $SESSION->w3tteamdrafts[$course->id] = $draft;
         return $draft;
     }

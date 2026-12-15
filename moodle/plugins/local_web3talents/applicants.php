@@ -41,7 +41,6 @@ $PAGE->set_url(new moodle_url($url, $queueparams));
 echo $OUTPUT->header();
 echo html_writer::link(new moodle_url('/local/web3talents/index.php'),
     get_string('review_back_dashboard', 'local_web3talents'), ['class' => 'btn btn-secondary mb-3']);
-echo $OUTPUT->heading(get_string('applicants', 'local_web3talents'));
 echo html_writer::tag('p', get_string('applicants_intro', 'local_web3talents'));
 $overview = applicant_service::applicant_overview();
 echo html_writer::start_tag('section', ['aria-label' => get_string('review_overview', 'local_web3talents')]);
@@ -90,7 +89,7 @@ foreach ($applicants as $applicant) {
     $status = $applicant->status;
     $row = new html_table_row([s($applicant->firstname . ' ' . $applicant->lastname), s($applicant->email),
         s($applicant->cohortid), s($statuses[$status] ?? $status),
-        $applicant->activatedtime ? s(userdate($applicant->activatedtime, get_string('strftimedatetimeshort', 'langconfig')))
+        $applicant->activatedtime ? s(\local_web3talents\local\display_date::datetime((int)$applicant->activatedtime))
             : s(get_string($status === applicant_service::STATUS_ACCOUNT_ACTIVATED
                 ? 'setup_time_unavailable' : 'setup_not_activated', 'local_web3talents')),
         $summary['approvals'] . ' / 2',

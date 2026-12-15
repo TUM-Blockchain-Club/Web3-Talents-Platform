@@ -31,7 +31,6 @@ $PAGE->set_title(get_string('my_room_assignment', 'local_web3talents'));
 $PAGE->set_heading(get_string('my_room_assignment', 'local_web3talents'));
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('my_room_assignment', 'local_web3talents'));
 
 $state = room_assignment_service::get_user_room_state((int)$course->id, (int)$USER->id);
 if (!$state) {

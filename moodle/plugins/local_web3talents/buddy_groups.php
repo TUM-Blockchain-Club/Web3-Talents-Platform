@@ -86,7 +86,7 @@ echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(f
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'action', 'value' => 'createpartnerset']);
 echo html_writer::empty_tag('input', ['type' => 'hidden', 'name' => 'sesskey', 'value' => sesskey()]);
 echo html_writer::label(get_string('partner_set_name', 'local_web3talents'), 'setname');
-echo html_writer::empty_tag('input', ['id' => 'setname', 'name' => 'setname', 'type' => 'text', 'class' => 'form-control mb-2', 'value' => 'Partner Set ' . userdate(time(), '%Y-%m-%d')]);
+echo html_writer::empty_tag('input', ['id' => 'setname', 'name' => 'setname', 'type' => 'text', 'class' => 'form-control mb-2', 'value' => 'Team set ' . \local_web3talents\local\display_date::date(time())]);
 echo html_writer::label(get_string('partner_groups_textarea', 'local_web3talents'), 'groups');
 echo html_writer::tag('textarea', '', [
     'id' => 'groups',

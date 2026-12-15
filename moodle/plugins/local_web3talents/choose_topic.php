@@ -44,7 +44,6 @@ $PAGE->set_title(get_string('choose_weekly_topic', 'local_web3talents'));
 $PAGE->set_heading(get_string('choose_weekly_topic', 'local_web3talents'));
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('choose_weekly_topic', 'local_web3talents'));
 echo \local_web3talents\output\team_card::render($course);
 
 if (!$round) {
@@ -79,7 +78,7 @@ if ($topic) {
         if ($selectedby) {
             echo html_writer::tag('p', get_string('topic_choice_last_changed', 'local_web3talents', (object)[
                 'user' => fullname($selectedby),
-                'time' => userdate($state['choice']->timemodified),
+                'time' => \local_web3talents\local\display_date::datetime((int)$state['choice']->timemodified),
             ]));
         }
     }

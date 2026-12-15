@@ -40,8 +40,8 @@ if ($preview) {
     $table->data = [['Participant', s($preview['name'])], ['Email', s($preview['email'])], ['Course', format_string($preview['course'])]];
     echo html_writer::table($table);
     echo html_writer::tag('p', $removing
-        ? 'This suspends enrolment in this course only. The participant will lose course access and be excluded from active participant counts and future automatic buddy-group drafts. Their Moodle account, other courses, grades and history will remain unchanged.'
-        : 'This restores only the enrolments suspended by Remove from cohort. The participant will regain course access and return to the active roster. Buddy-group eligibility still requires completed account setup.');
+        ? 'This suspends enrolment in this course only. The participant will lose course access and be excluded from active participant counts and future automatic team drafts. Their Moodle account, other courses, grades and history will remain unchanged.'
+        : 'This restores only the enrolments suspended by Remove from cohort. The participant will regain course access and return to the active roster. Team eligibility still requires completed account setup.');
     echo html_writer::tag('p', 'Existing published team and room assignments are retained; this action does not reshuffle teams. No email will be sent.');
     echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out(false)]);
     foreach (['sesskey' => sesskey(), 'previewtoken' => $SESSION->w3tcohortmembership['token']] as $name => $value) {

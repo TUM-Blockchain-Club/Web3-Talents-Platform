@@ -49,7 +49,6 @@ if ($data = $form->get_data()) {
 }
 echo $OUTPUT->header();
 echo html_writer::link($back, get_string('review_back', 'local_web3talents'), ['class' => 'btn btn-secondary mb-3']);
-echo $OUTPUT->heading(get_string('review_import_title', 'local_web3talents'));
 echo html_writer::tag('p', get_string('review_import_help', 'local_web3talents'));
 if ($error) {
     echo $OUTPUT->notification(s($error), 'notifyproblem');

@@ -36,7 +36,6 @@ if (optional_param('action', '', PARAM_ALPHA) === 'confirm') {
     } catch (moodle_exception $e) { $error = $e->getMessage(); }
 }
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('direct_add_participant', 'local_web3talents'));
 echo html_writer::tag('p', get_string('direct_intro', 'local_web3talents'));
 echo html_writer::link($dashboard, get_string('admin_dashboard', 'local_web3talents'), ['class' => 'btn btn-outline-secondary mb-3']);
 if ($error) { echo $OUTPUT->notification(s($error), 'error'); }

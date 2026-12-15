@@ -211,5 +211,5 @@ foreach (['firstname', 'lastname', 'email'] as $identityfield) {
 $lastreceived = (int)get_config('local_web3talents', 'tally_last_received');
 $tallysettings->add(new admin_setting_heading('local_web3talents/tally_status',
     get_string('tally_status', 'local_web3talents'), $lastreceived
-        ? s(userdate($lastreceived)) : get_string('tally_waiting', 'local_web3talents')));
+        ? s(\local_web3talents\local\display_date::datetime((int)$lastreceived)) : get_string('tally_waiting', 'local_web3talents')));
 $ADMIN->add('local_web3talents_cat_setup', $tallysettings);

@@ -56,14 +56,16 @@ Phase 2 creates the main smoke-test users:
 The student, mentor, and program-admin password is read from
 `WEB3T_PHASE2_TEST_PASSWORD` in `moodle/.env`, falling back to `ChangeMe123!`.
 
-## Buddy groups and topic polls
+## Teams and topic rounds
 
-On the admin dashboard, **Create buddy groups** is a separate card below the weekly steps. The first numbered weekly step is **Create topic poll**.
+On the admin dashboard, **Create teams** is a separate card below the weekly steps. The first numbered weekly step is **Create topic round**.
 
-1. **Create buddy groups** when the cohort starts or teammates change. Generate and review a draft or enter groups manually. Activating the groups makes them available for future polls.
-2. **Create topic poll** for each topic, reusing the active groups. Select a course topic and click **Preview poll**. Moodle fills in the poll name from the parent section and the four choices from its named subtopics in course order. Review or edit the fields, group limit and voting duration, then click **Open topic poll** to start voting.
+1. **Create teams** when the cohort starts or teammates change. Generate and review a draft or enter teams manually. Activating a team set makes it available for future topic rounds.
+2. **Create topic round** for each topic, reusing the active teams. Select a course topic and click **Preview topic round**. Moodle fills in the topic round name from the parent section and the four choices from its named subtopics in course order. Review or edit the fields, team limit and voting duration, then click **Open topic round** to start voting.
 
-If a topic is missing from the list, check that its section and all four subsections are visible and named. Placeholder labels such as “Subtopic 1” are skipped. Manual poll entry is also available. Editing the poll leaves the original course materials unchanged.
+If a topic is missing from the list, check that its section and all four subsections are visible and named. Placeholder labels such as “Subtopic 1” are skipped. Manual topic round entry is also available. Editing the topic round leaves the original course materials unchanged.
+
+Pages show dates as “2 December 2026” and times as “2 December 2026, 18:00” (`classes/local/display_date.php`), the same day-month-year order as the public site.
 
 ## Daily Development
 
