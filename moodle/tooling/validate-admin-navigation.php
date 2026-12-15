@@ -23,7 +23,7 @@ $mode = ltrim($argv[1] ?? '--dashboard', '-');
 $pages = ['dashboard' => 'index.php', 'add-participant' => 'add_participant.php',
     'participants' => 'participant_setup.php', 'buddy-groups' => 'buddy_groups.php', 'topics' => 'topic_rounds.php',
     'rooms' => 'room_assignments.php', 'applicants' => 'applicants.php',
-    'progress' => 'participant_progress.php', 'zoom-host' => 'zoom_host.php'];
+    'progress' => 'participant_progress.php', 'zoom-host' => 'zoom_host.php', 'follow-up' => 'follow_up.php'];
 if ($mode === 'buddy-groups') {
     $fixturecourse = \local_web3talents\local\topic_round_service::get_configured_course();
     \local_web3talents\local\topic_round_service::create_partner_set($fixturecourse->id, 'Active buddy group fixture');
@@ -34,6 +34,33 @@ if ($mode === 'progress') {
         'Topic 1 Lecture', time(), '', get_admin()->id);
     $presentation = \local_web3talents\local\participation_service::create_session($fixturecourse->id,
         'Topic 1 Presentations', time() + WEEKSECS, '', get_admin()->id);
+}
+if ($mode === 'follow-up') {
+    require_once($CFG->dirroot . '/user/lib.php');
+    $fixturecourse = \local_web3talents\local\participation_service::get_configured_course();
+    $manual = enrol_get_plugin('manual');
+    $instance = $DB->get_record('enrol', ['courseid' => $fixturecourse->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+    $instance->customint1 = ENROL_DO_NOT_SEND_EMAIL;
+    $studentrole = $DB->get_field('role', 'id', ['shortname' => 'student'], MUST_EXIST);
+    $followupusers = [];
+    foreach (['Flagged', 'Watched'] as $i => $lastname) {
+        $id = user_create_user((object)['username' => 'follow-up.' . time() . '.' . $i, 'auth' => 'manual',
+            'confirmed' => 1, 'firstname' => 'Synthetic', 'lastname' => $lastname, 'email' => "followup{$i}@example.invalid",
+            'mnethostid' => $CFG->mnet_localhost_id, 'password' => AUTH_PASSWORD_NOT_CACHED], false, false);
+        $manual->enrol_user($instance, $id, $studentrole);
+        $followupusers[] = $id;
+    }
+    $statuses = [['absent', 'absent'], ['absent', 'absent'], ['absent', 'excused']];
+    foreach ($statuses as $i => $pair) {
+        $fsession = \local_web3talents\local\participation_service::create_session($fixturecourse->id,
+            'Follow-up fixture ' . $i, time() - ($i + 1) * DAYSECS, '', get_admin()->id);
+        foreach ($pair as $j => $status) {
+            $DB->insert_record('local_w3t_attendance', ['sessionid' => $fsession->id, 'userid' => $followupusers[$j],
+                'status' => $status, 'source' => 'manual', 'participation' => 0,
+                'notes' => $i === 0 && $j === 0 ? 'FLAG: fixture concern' : 'No flag here',
+                'markedby' => get_admin()->id, 'timecreated' => time(), 'timemodified' => time()]);
+        }
+    }
 }
 if ($mode === 'rooms') {
     $fixturecourse = \local_web3talents\local\participation_service::get_configured_course();
@@ -167,6 +194,23 @@ if ($mode === 'dashboard') {
         && $rows[1]['average'] === 4.25 && count($rows[1]['grades']) === 2
         && $rows[2]['total'] === 0.0 && $rows[3]['total'] === null
         && !array_key_exists('attendance', $rows[1]), 'Totals preserve half-points, exclude lectures and distinguish zero from ungraded');
+} else if ($mode === 'follow-up') {
+    navigation_check($PAGE->pagelayout === 'admin' && $PAGE->context->contextlevel === CONTEXT_SYSTEM,
+        'Participant follow-up opens in plugin administration');
+    $doc = new DOMDocument();
+    @$doc->loadHTML($html);
+    $xpath = new DOMXPath($doc);
+    $flaggedrow = $xpath->query('//tr[contains(., "Synthetic Flagged")]//span[contains(@class, "badge") and contains(., "Review: 3+ unexcused")]');
+    $watchedrow = $xpath->query('//tr[contains(., "Synthetic Watched")]//span[contains(@class, "badge")]');
+    navigation_check($flaggedrow->length === 1 && $watchedrow->length === 0,
+        'Three unexcused absences flag a participant; an excused absence does not count');
+    navigation_check(str_contains($html, 'never removes or messages anyone') && !str_contains($html, 'unenrol'),
+        'The page states that the team decides and offers no removal action');
+    navigation_check($xpath->query('//tr[contains(., "Synthetic Flagged") and contains(., "FLAG: fixture concern")]')->length === 1
+        && !str_contains($html, 'No flag here'), 'Mentor FLAG: notes are listed and other notes are not');
+    $ids = \local_web3talents\local\follow_up_service::flagged_user_ids($fixturecourse);
+    navigation_check(in_array($followupusers[0], $ids) && !in_array($followupusers[1], $ids),
+        'The dashboard count uses the same flag');
 } else if ($mode === 'topics') {
     navigation_check(str_contains($html, get_string('no_active_partner_set', 'local_web3talents'))
         && !str_contains($html, 'value="createround"'), 'No poll can open until buddy groups are active');
