@@ -55,7 +55,6 @@ $PAGE->set_title(get_string('speaker_rating_title', 'local_web3talents'));
 $PAGE->set_heading(get_string('speaker_rating_title', 'local_web3talents'));
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('speaker_rating_title', 'local_web3talents'));
 
 if (!$isstudent) {
     echo $OUTPUT->notification(get_string('speaker_rating_students_only', 'local_web3talents'),

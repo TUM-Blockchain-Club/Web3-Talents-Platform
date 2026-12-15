@@ -59,7 +59,6 @@ $PAGE->set_title('Zoom attendance connection');
 $PAGE->set_heading('Zoom attendance connection');
 $PAGE->set_cacheable(false);
 echo $OUTPUT->header();
-echo $OUTPUT->heading('Zoom attendance connection');
 echo html_writer::tag('p', 'Use a Server-to-Server OAuth app owned by the account hosting the course meeting. '
     . 'Secrets are stored privately on the Moodle server, outside the web root. Leave credential fields blank to keep existing values.');
 echo html_writer::tag('p', 'Required scopes: meeting:read:meeting:admin, meeting:read:list_past_instances:admin, '

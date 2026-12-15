@@ -32,7 +32,6 @@ $PAGE->set_heading(get_string('speaker_ratings', 'local_web3talents'));
 $PAGE->set_cacheable(false);
 
 echo $OUTPUT->header();
-echo $OUTPUT->heading(get_string('speaker_ratings', 'local_web3talents'));
 echo html_writer::link(new moodle_url('/local/web3talents/index.php'), '← Back to admin dashboard',
     ['class' => 'btn btn-secondary mb-3']);
 echo html_writer::tag('p', get_string('speaker_ratings_intro', 'local_web3talents', (object)[
