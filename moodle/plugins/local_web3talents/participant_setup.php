@@ -53,12 +53,14 @@ foreach ($status === 'removed' ? $removed : $rows as $row) {
         ['class' => 'btn btn-sm ' . ($status === 'removed' ? 'btn-outline-primary' : 'btn-outline-danger')]) : '';
     if ($status === 'removed') {
         $record = json_decode($row->removal, true);
-        $table->data[] = [s(fullname($row)), s($row->email), 'Course suspension', 'Removed from cohort',
+        $table->data[] = [s(fullname($row)), s($row->email), 'Course suspension',
+            local_web3talents\output\status_badge::render('Removed from cohort', local_web3talents\output\status_badge::TONE_IDLE),
             \local_web3talents\local\display_date::datetime((int)$record['removedat']), $action];
         continue;
     }
     $table->data[] = [s(fullname($row)), s($row->email), get_string('setup_source_' . $row->source, 'local_web3talents'),
-        get_string('setup_' . $row->status, 'local_web3talents'),
+        local_web3talents\output\status_badge::render(get_string('setup_' . $row->status, 'local_web3talents'),
+            local_web3talents\output\status_badge::setup_tone($row->status)),
         $row->activatedtime ? \local_web3talents\local\display_date::datetime((int)$row->activatedtime)
             : get_string($row->status === 'activated' ? 'setup_time_unavailable' : 'setup_not_activated', 'local_web3talents'), $action];
 }

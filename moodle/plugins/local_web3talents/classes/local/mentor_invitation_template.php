@@ -36,7 +36,7 @@ final class mentor_invitation_template {
         <p>We can't wait to meet the cohort and get started together. Let's make this a rewarding experience for everyone! 🌟</p>
         <p>Best,<br><strong>The Web3 Talents Team</strong></p>
         HTML;
-        $html = '<!doctype html><html><body style="margin:0;background:#fff;color:#242138;font-family:Arial,Helvetica,sans-serif;">'
+        $html = '<!doctype html><html><body style="margin:0;background:#fff;color:#1c1730;font-family:Arial,Helvetica,sans-serif;">'
             . '<div style="max-width:600px;margin:32px auto;padding:0 24px;line-height:1.65;font-size:16px;">'
             . '<p style="font-size:22px;margin-bottom:28px;"><strong>Web3 Talents</strong></p>' . $body . '</div></body></html>';
         return ['subject'=>'Welcome aboard the Web3 Talents mentoring team!', 'html'=>$html, 'text'=>html_to_text($body,79,true)];

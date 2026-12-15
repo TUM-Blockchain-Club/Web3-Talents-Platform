@@ -13,13 +13,14 @@ $PAGE = new class {
 };
 $PAGE->course = (object)['id'=>2];
 $loggedin = true; $guest = false; $access = true;
-$configuredcourse = (object)['id'=>2, 'fullname'=>'Blockchain Fundamentals 1'];
+$configuredcourse = (object)['id'=>2, 'fullname'=>'Blockchain Fundamentals 1', 'marker'=>2];
 function isloggedin() { global $loggedin; return $loggedin; }
 function isguestuser() { global $guest; return $guest; }
 function can_access_course($course) { global $access; return $access; }
 function local_web3talents_get_configured_course() { global $configuredcourse; return $configuredcourse; }
 function get_fast_modinfo($course) { return new class {
-    public function get_section_info_all() { return [(object)['id'=>1], (object)['id'=>13]]; }
+    public function get_section_info_all() { return [(object)['id'=>1, 'section'=>0], (object)['id'=>13, 'section'=>1],
+        (object)['id'=>21, 'section'=>2], (object)['id'=>34, 'section'=>3]]; }
 }; }
 $writes = [];
 function course_get_format($course) { return new class {
@@ -28,9 +29,10 @@ function course_get_format($course) { return new class {
 function check($condition, $label) { if (!$condition) throw new RuntimeException($label); echo "PASS $label\n"; }
 $hook = new \core\hook\output\before_http_headers();
 \local_web3talents\course_hooks::initialise_index($hook);
-check($writes === [['indexcollapsed', [1,13]]], 'Only index preference changed; all topics/subtopics collapsed');
+check($writes === [['indexcollapsed', [1,13,21,34]], ['contentcollapsed', [13,34]]],
+    'Index fully collapsed; only the general section and the highlighted topic stay open');
 \local_web3talents\course_hooks::initialise_index($hook);
-check(count($writes) === 1, 'Does not override choices on later navigation');
+check(count($writes) === 2, 'Does not override choices on later navigation');
 foreach (['editing','guest','loggedout','othercourse','otherpage','denied'] as $case) {
     $SESSION = new stdClass();
     $PAGE->editing = $case === 'editing'; $guest = $case === 'guest';
@@ -38,6 +40,13 @@ foreach (['editing','guest','loggedout','othercourse','otherpage','denied'] as $
     $PAGE->course->id = $case === 'othercourse' ? 9 : 2;
     $PAGE->pagetype = $case === 'otherpage' ? 'mod-resource-view' : 'course-view-topics';
     \local_web3talents\course_hooks::initialise_index($hook);
-    check(count($writes) === 1, $case . ' does not alter preferences');
+    check(count($writes) === 2, $case . ' does not alter preferences');
 }
+$SESSION = new stdClass(); $writes = [];
+$PAGE->editing = false; $guest = false; $loggedin = true; $access = true;
+$PAGE->course->id = 2; $PAGE->pagetype = 'course-view-topics';
+$configuredcourse->marker = 0;
+\local_web3talents\course_hooks::initialise_index($hook);
+check($writes[1] === ['contentcollapsed', [21,34]], 'Without a highlighted topic, the first topic stays open');
+
 }

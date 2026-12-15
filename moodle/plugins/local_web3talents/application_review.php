@@ -5,6 +5,7 @@ require_once(__DIR__ . '/lib.php');
 
 use local_web3talents\local\application_review_service as reviews;
 use local_web3talents\local\applicant_service;
+use local_web3talents\output\status_badge;
 
 admin_externalpage_setup('local_web3talents_applicants');
 reviews::require_reviewer();
@@ -61,7 +62,8 @@ echo $OUTPUT->header();
 echo html_writer::link($back, get_string('review_back', 'local_web3talents'), ['class' => 'btn btn-secondary mb-3']);
 echo $OUTPUT->heading(s($applicant->firstname . ' ' . $applicant->lastname));
 echo html_writer::tag('p', s($applicant->email . ' · ' . $applicant->cohortid));
-echo html_writer::tag('p', s(applicant_service::statuses()[$applicant->status] ?? $applicant->status), ['class' => 'fw-bold']);
+echo html_writer::tag('p', status_badge::render(applicant_service::statuses()[$applicant->status] ?? $applicant->status,
+    status_badge::applicant_tone($applicant->status)));
 echo html_writer::tag('p', get_string('review_progress', 'local_web3talents', $summary['approvals']), ['class' => 'fw-bold']);
 if (!applicant_service::activation_emails_enabled()) {
     echo $OUTPUT->notification(get_string('review_emails_paused', 'local_web3talents'), 'notifyinfo');

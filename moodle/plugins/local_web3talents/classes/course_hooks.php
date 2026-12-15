@@ -3,7 +3,10 @@ namespace local_web3talents;
 
 defined('MOODLE_INTERNAL') || die();
 
-/** Start the course index closed, then preserve the user's choices during the session. */
+/**
+ * Open the course on the current topic: the index starts closed, the current (highlighted) topic
+ * is the only one expanded, and the user's own choices are preserved for the rest of the session.
+ */
 final class course_hooks {
     public static function initialise_index(\core\hook\output\before_http_headers $hook): void {
         global $CFG, $PAGE, $SESSION;
@@ -20,10 +23,36 @@ final class course_hooks {
         if (!empty($SESSION->$key)) {
             return;
         }
-        $ids = array_map(static fn($section) => (int)$section->id,
-            array_values(get_fast_modinfo($course)->get_section_info_all()));
-        // Moodle's API preserves contentcollapsed and invalidates the index-state cache.
-        course_get_format($course)->set_sections_preference('indexcollapsed', $ids);
+        $sections = array_values(get_fast_modinfo($course)->get_section_info_all());
+        $ids = array_map(static fn($section) => (int)$section->id, $sections);
+        $current = self::current_section_number($course, $sections);
+        $collapsed = [];
+        foreach ($sections as $section) {
+            // The general section and the current topic stay open; everything else starts closed.
+            if ((int)$section->section !== 0 && (int)$section->section !== $current) {
+                $collapsed[] = (int)$section->id;
+            }
+        }
+        // Moodle's API keeps the other preference and invalidates the index-state cache.
+        $format = course_get_format($course);
+        $format->set_sections_preference('indexcollapsed', $ids);
+        $format->set_sections_preference('contentcollapsed', $collapsed);
         $SESSION->$key = true;
+    }
+
+    /**
+     * The topic the course is on now: the highlighted one, or the first topic when none is set.
+     *
+     * @param \stdClass $course Course record.
+     * @param array $sections Section infos in course order.
+     * @return int Section number.
+     */
+    private static function current_section_number(\stdClass $course, array $sections): int {
+        $numbers = array_map(static fn($section) => (int)$section->section, $sections);
+        $marker = (int)($course->marker ?? 0);
+        if ($marker > 0 && in_array($marker, $numbers, true)) {
+            return $marker;
+        }
+        return in_array(1, $numbers, true) ? 1 : 0;
     }
 }

@@ -27,38 +27,39 @@ $w3t-border:          #dbd4ee;
 $w3t-text:            #1c1730;  // near-black, faint purple cast
 $w3t-text-muted:      #58506f;
 
-// Accents. Dark enough that white text sits on them when used as a fill,
-// and dark enough to read as link text on a light background.
+// The one accent. Dark enough that white text sits on it when used as a fill, and dark
+// enough to read as link text on a light background. Buttons, links, focus rings, progress
+// and the current topic all use it; nothing else on the platform is decorative colour.
 $w3t-accent:          #6d28d9;
 $w3t-accent-dark:     #56209f;
+$w3t-accent-soft:     #efe8fc;  // tinted fill behind the accent, e.g. the current topic
 
-$w3t-teal:            #0f766e;
-$w3t-sky:             #1d6fa5;
-$w3t-gold:            #9a6700;
-$w3t-coral:           #b3261e;
+// Status colours. These are not accents: they only appear on status badges and
+// notifications, always next to a word, so colour is never the only signal.
+$w3t-success:         #0f766e;
+$w3t-warning:         #9a6700;
+$w3t-danger:          #b3261e;
 
 // ---------------------------------------------------------------------------
 // Typography
 // ---------------------------------------------------------------------------
-// $font-family-sans-serif is deliberately pointed at the monospace stack as well: Bootstrap
-// and Moodle reference it in places that never consult $font-family-base, and leaving it alone
-// produces a site that is mostly, but not quite, monospaced.
+// Long text (course content, forms, tables) uses the system sans-serif stack, which reads
+// comfortably over many paragraphs. Monospace is kept as the brand voice for headings and,
+// as Bootstrap intends, for code. Both are system stacks, so no font files are needed.
 //
-// This is a system stack, so it needs no font files and renders immediately on every platform.
 // To move to a self-hosted webfont later, drop .woff2 files into theme/web3talents/fonts/, add
 // an @font-face block to web3talents.scss using url('[[font:theme|Name.woff2]]'), and put that
-// family at the front of this list.
+// family at the front of the relevant list.
 
 $font-family-monospace:   ui-monospace, "JetBrains Mono", "Cascadia Code", "SF Mono",
                           "Segoe UI Mono", Menlo, Consolas, "Liberation Mono", monospace;
-$font-family-sans-serif:  $font-family-monospace;
-$font-family-base:        $font-family-monospace;
+$font-family-sans-serif:  system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue",
+                          Arial, "Noto Sans", "Liberation Sans", sans-serif;
+$font-family-base:        $font-family-sans-serif;
 $headings-font-family:    $font-family-monospace;
 
-// Monospace runs wider than a proportional face at the same nominal size, so the base size
-// comes down slightly and the line height goes up to keep long text readable.
-$font-size-base:          0.95rem;
-$line-height-base:        1.65;
+$font-size-base:          1rem;
+$line-height-base:        1.6;
 $headings-font-weight:    600;
 $headings-line-height:    1.3;
 $headings-color:          $w3t-text;
@@ -67,14 +68,15 @@ $headings-color:          $w3t-text;
 // Theme colours
 // ---------------------------------------------------------------------------
 // These are all dark fills. Bootstrap works out automatically whether label text on top of
-// each should be white or black, and at these values it lands on white.
+// each should be white or black, and at these values it lands on white. Info shares the
+// accent on purpose, so there is no second blue-ish hue competing with the purple.
 
 $primary:    $w3t-accent;
 $secondary:  $w3t-text-muted;
-$success:    $w3t-teal;
-$info:       $w3t-sky;
-$warning:    $w3t-gold;
-$danger:     $w3t-coral;
+$success:    $w3t-success;
+$info:       $w3t-accent;
+$warning:    $w3t-warning;
+$danger:     $w3t-danger;
 $light:      $w3t-surface-sunken;
 $dark:       $w3t-text;
 
