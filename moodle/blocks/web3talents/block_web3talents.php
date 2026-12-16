@@ -70,8 +70,10 @@ class block_web3talents extends block_base {
         }
         require_once($lib);
 
+        $notices = $this->notices_html();
         $links = $this->shortcut_links();
         if (!$links) {
+            $this->content->text = $notices;
             return $this->content;
         }
 
@@ -83,8 +85,60 @@ class block_web3talents extends block_base {
             );
         }
 
-        $this->content->text = html_writer::tag('ul', implode('', $items), ['class' => 'list-unstyled mb-0']);
+        $this->content->text = $notices . html_writer::tag('ul', implode('', $items), ['class' => 'list-unstyled mb-0']);
         return $this->content;
+    }
+
+    /**
+     * Notices for participants: next session, a lecture to rate, the absence rule (if switched on).
+     *
+     * Read-only. Any error here only hides the notices; the shortcuts below still render.
+     *
+     * @return string HTML, empty when there is nothing to show.
+     */
+    private function notices_html(): string {
+        global $USER;
+
+        try {
+            $course = local_web3talents_get_configured_course();
+            if (!$course || !class_exists(\local_web3talents\local\student_notices::class)) {
+                return '';
+            }
+            $coursecontext = context_course::instance($course->id);
+            if (!has_capability('local/web3talents:viewstudentrooms', $coursecontext)
+                    || !\local_web3talents\local\speaker_rating_service::is_student($course, (int)$USER->id)) {
+                return '';
+            }
+            $sessions = \local_web3talents\local\participation_service::get_sessions((int)$course->id);
+            $rateable = \local_web3talents\local\speaker_rating_service::get_rateable_lectures((int)$course->id);
+            $rated = array_keys(\local_web3talents\local\speaker_rating_service::get_user_ratings(
+                (int)$USER->id, array_keys($rateable)));
+            $notices = \local_web3talents\local\student_notices::build($sessions, $rated,
+                (bool)get_config('local_web3talents', \local_web3talents\local\student_notices::ABSENCE_RULE_SETTING), time());
+        } catch (\Throwable $e) {
+            debugging('Web3 Talents notices skipped: ' . $e->getMessage(), DEBUG_DEVELOPER);
+            return '';
+        }
+
+        $html = '';
+        foreach ($notices as $notice) {
+            if ($notice['type'] === 'upcoming') {
+                $text = get_string('notice_upcoming', 'block_web3talents', (object)[
+                    'name' => s($notice['name']),
+                    'date' => s(\local_web3talents\local\display_date::datetime($notice['sessiondate'])),
+                ]);
+            } else if ($notice['type'] === 'rate') {
+                $text = get_string('notice_rate', 'block_web3talents', s($notice['name'])) . ' '
+                    . html_writer::link(new moodle_url('/local/web3talents/rate_lecture.php'),
+                        get_string('notice_rate_link', 'block_web3talents'), ['class' => 'fw-bold']);
+            } else if ($notice['type'] === 'absencerule') {
+                $text = get_string('notice_absence_rule', 'block_web3talents', $notice['threshold']);
+            } else {
+                continue;
+            }
+            $html .= html_writer::div($text, 'alert alert-info py-2 px-3 mb-2 small', ['role' => 'status']);
+        }
+        return $html ? html_writer::div($html, 'block-web3talents-notices mb-3') : '';
     }
 
     /**

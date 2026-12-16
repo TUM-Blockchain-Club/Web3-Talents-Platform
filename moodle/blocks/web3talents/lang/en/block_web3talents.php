@@ -28,3 +28,7 @@ $string['block_mentor_rooms'] = 'Room assignments overview';
 $string['block_choose_topic'] = 'Choose weekly topic';
 $string['block_my_room'] = 'My room assignment';
 $string['privacy:metadata'] = 'The Web3 Talents block only displays links and does not store personal data.';
+$string['notice_upcoming'] = '<strong>Next session:</strong> {$a->name}, {$a->date}';
+$string['notice_rate'] = 'How was "{$a}"? Rating it takes under 2 minutes and stays anonymous.';
+$string['notice_rate_link'] = 'Rate the lecture';
+$string['notice_absence_rule'] = 'If you can\'t join a session, please tell us before it starts. After {$a} absences without a reason we will get in touch with you. Late and excused sessions don\'t count.';
