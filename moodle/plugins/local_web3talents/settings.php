@@ -193,6 +193,14 @@ $settings->add(new admin_setting_configtextarea(
     PARAM_TEXT
 ));
 
+// Off by default: the team announces the absence rule first, then turns this on.
+$settings->add(new admin_setting_configcheckbox(
+    'local_web3talents/notice_absence_rule',
+    get_string('setting_notice_absence_rule', 'local_web3talents'),
+    get_string('setting_notice_absence_rule_desc', 'local_web3talents'),
+    0
+));
+
 $ADMIN->add('local_web3talents_cat_setup', $settings);
 
 // Signing keys are site-admin-only, not exposed to course managers.

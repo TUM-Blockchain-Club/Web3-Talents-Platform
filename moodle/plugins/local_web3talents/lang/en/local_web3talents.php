@@ -660,3 +660,5 @@ $string['privacy:metadata:local_w3t_speaker_rating:userid'] = 'The student who s
 $string['privacy:metadata:local_w3t_speaker_rating:rating'] = 'The 1-5 star rating.';
 $string['privacy:metadata:local_w3t_speaker_rating:comment'] = 'The optional comment.';
 $string['privacy:metadata:local_w3t_speaker_rating:timemodified'] = 'When the rating was last changed.';
+$string['setting_notice_absence_rule'] = 'Show the absence rule on the dashboard';
+$string['setting_notice_absence_rule_desc'] = 'Participants see a short note: tell us before a session if you can\'t join; after 3 absences without a reason the team gets in touch. Turn on once the rule has been announced.';
