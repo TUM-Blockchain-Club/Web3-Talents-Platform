@@ -16,6 +16,10 @@ The current local product is a Moodle 5.2.1 development stack with custom Web3 T
 
 The older TypeScript app in `apps/` and `packages/` is kept as a reference implementation for grouping and export behavior. New product work should happen in the Moodle stack unless a task explicitly says otherwise.
 
+## Web3 Talents on Giveth
+
+TUM Blockchain runs Web3 Talents, a free online course in blockchain fundamentals. [Web3 Talents on Giveth](https://giveth.io/project/web3-talents) is our official fundraising page.
+
 ## Repository Layout
 
 ```text
