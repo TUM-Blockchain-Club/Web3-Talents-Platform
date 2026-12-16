@@ -67,6 +67,16 @@ If a topic is missing from the list, check that its section and all four subsect
 
 Pages show dates as “2 December 2026” and times as “2 December 2026, 18:00” (`classes/local/display_date.php`), the same day-month-year order as the public site.
 
+## Dashboard notices for participants
+
+The Web3 Talents block on the dashboard shows short notices to enrolled participants above the shortcuts (`classes/local/student_notices.php`):
+
+- **Next session** when a session starts within the next 7 days.
+- **Rate the lecture** for the latest lecture the participant has not rated yet, while the 14-day rating window is open.
+- **Absence rule**, off by default. Turn it on under Web3 Talents → Settings → “Show the absence rule on the dashboard” once the rule has been announced.
+
+The notices are read-only and send no messages. If they fail to load, only the notices are hidden and the shortcuts still show.
+
 ## Daily Development
 
 Start services:
