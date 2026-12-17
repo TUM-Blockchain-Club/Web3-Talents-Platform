@@ -23,13 +23,16 @@ final class course_hooks {
         if (!empty($SESSION->$key)) {
             return;
         }
-        $sections = array_values(get_fast_modinfo($course)->get_section_info_all());
+        $modinfo = get_fast_modinfo($course);
+        $sections = array_values($modinfo->get_section_info_all());
         $ids = array_map(static fn($section) => (int)$section->id, $sections);
         $current = self::current_section_number($course, $sections);
+        $keepopen = self::topic_selection_section_numbers($modinfo);
         $collapsed = [];
         foreach ($sections as $section) {
-            // The general section and the current topic stay open; everything else starts closed.
-            if ((int)$section->section !== 0 && (int)$section->section !== $current) {
+            // The general section, the current topic and Topic Selection stay open; everything else starts closed.
+            $number = (int)$section->section;
+            if ($number !== 0 && $number !== $current && !in_array($number, $keepopen, true)) {
                 $collapsed[] = (int)$section->id;
             }
         }
@@ -38,6 +41,22 @@ final class course_hooks {
         $format->set_sections_preference('indexcollapsed', $ids);
         $format->set_sections_preference('contentcollapsed', $collapsed);
         $SESSION->$key = true;
+    }
+
+    /**
+     * Sections that hold the "Choose weekly topic" link, so students find it without opening the section.
+     *
+     * @param \course_modinfo $modinfo Course module info.
+     * @return int[] Section numbers.
+     */
+    private static function topic_selection_section_numbers(\course_modinfo $modinfo): array {
+        $numbers = [];
+        foreach ($modinfo->get_cms() as $cm) {
+            if ($cm->idnumber === 'w3t_choose_weekly_topic') {
+                $numbers[] = (int)$cm->sectionnum;
+            }
+        }
+        return $numbers;
     }
 
     /**

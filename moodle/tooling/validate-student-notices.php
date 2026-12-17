@@ -32,4 +32,15 @@ $on = notices::build([], [], true, $now);
 noticecheck($types($on) === ['absencerule'] && $on[0]['threshold'] === 3, 'The absence rule shows only when switched on');
 noticecheck(notices::build([5 => $s(5, 'Lecture now', 0)], [], false, $now)[0]['type'] === 'rate',
     'A lecture that starts now can be rated and is not announced as upcoming');
+
+$round = fn(string $status, int $open, int $close) => (object)['status' => $status, 'opentime' => $now + $open * 3600, 'closetime' => $now + $close * 3600];
+$t = notices::topic_round($round('open', -1, 47), true, null, $now);
+noticecheck($t['type'] === 'topicround' && $t['closetime'] === $now + 47 * 3600 && $t['chosen'] === null,
+    'An open topic round is announced to a team that has not chosen yet');
+noticecheck(notices::topic_round($round('open', -1, 47), true, 'Topic 3 Subtopic 2', $now)['chosen'] === 'Topic 3 Subtopic 2',
+    'A team that already chose sees its choice and can still change it');
+noticecheck(notices::topic_round($round('open', -1, 47), false, null, $now) === null, 'Participants without a team see no topic notice');
+noticecheck(notices::topic_round($round('finalized', -48, -1), true, null, $now) === null, 'A finalized round is not announced');
+noticecheck(notices::topic_round($round('open', -48, -1), true, null, $now) === null, 'A round past its closing time is not announced');
+noticecheck(notices::topic_round(null, true, null, $now) === null, 'No round, no notice');
 }
