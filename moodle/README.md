@@ -71,11 +71,14 @@ Pages show dates as “2 December 2026” and times as “2 December 2026, 18:00
 
 The Web3 Talents block on the dashboard shows short notices to enrolled participants above the shortcuts (`classes/local/student_notices.php`):
 
+- **Topic selection is open** while a topic round is open and the participant is in a team, with the closing time and a link to choose (or change) the team's topic. It appears as soon as an admin opens the round; there is no separate email.
 - **Next session** when a session starts within the next 7 days.
 - **Rate the lecture** for the latest lecture the participant has not rated yet, while the 14-day rating window is open.
 - **Absence rule**, off by default. Turn it on under Web3 Talents → Settings → “Show the absence rule on the dashboard” once the rule has been announced.
 
 The notices are read-only and send no messages. If they fail to load, only the notices are hidden and the shortcuts still show.
+
+On the course page the section that holds "Choose weekly topic" (Topic Selection) starts expanded, like the general section and the current topic, so participants do not have to open it to find the link.
 
 ## Daily Development
 

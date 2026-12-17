@@ -115,6 +115,10 @@ class block_web3talents extends block_base {
                 (int)$USER->id, array_keys($rateable)));
             $notices = \local_web3talents\local\student_notices::build($sessions, $rated,
                 (bool)get_config('local_web3talents', \local_web3talents\local\student_notices::ABSENCE_RULE_SETTING), time());
+            $topicnotice = $this->topic_round_notice($course);
+            if ($topicnotice) {
+                array_unshift($notices, $topicnotice);
+            }
         } catch (\Throwable $e) {
             debugging('Web3 Talents notices skipped: ' . $e->getMessage(), DEBUG_DEVELOPER);
             return '';
@@ -122,7 +126,15 @@ class block_web3talents extends block_base {
 
         $html = '';
         foreach ($notices as $notice) {
-            if ($notice['type'] === 'upcoming') {
+            if ($notice['type'] === 'topicround') {
+                $date = s(\local_web3talents\local\display_date::datetime($notice['closetime']));
+                $text = $notice['chosen'] !== null
+                    ? get_string('notice_topic_chosen', 'block_web3talents', (object)['topic' => s($notice['chosen']), 'date' => $date])
+                    : get_string('notice_topic_open', 'block_web3talents', $date);
+                $text .= ' ' . html_writer::link(new moodle_url('/local/web3talents/choose_topic.php'),
+                    get_string($notice['chosen'] !== null ? 'notice_topic_change_link' : 'notice_topic_link', 'block_web3talents'),
+                    ['class' => 'fw-bold']);
+            } else if ($notice['type'] === 'upcoming') {
                 $text = get_string('notice_upcoming', 'block_web3talents', (object)[
                     'name' => s($notice['name']),
                     'date' => s(\local_web3talents\local\display_date::datetime($notice['sessiondate'])),
@@ -139,6 +151,29 @@ class block_web3talents extends block_base {
             $html .= html_writer::div($text, 'alert alert-info py-2 px-3 mb-2 small', ['role' => 'status']);
         }
         return $html ? html_writer::div($html, 'block-web3talents-notices mb-3') : '';
+    }
+
+    /**
+     * Notice for the participant's team while a topic round is open.
+     *
+     * @param stdClass $course Configured course.
+     * @return array|null
+     */
+    private function topic_round_notice(stdClass $course): ?array {
+        global $USER;
+
+        $service = \local_web3talents\local\topic_round_service::class;
+        if (!class_exists($service)) {
+            return null;
+        }
+        $round = $service::get_current_round((int)$course->id);
+        if (!$round) {
+            return null;
+        }
+        $hasteam = (bool)$service::get_partner_group_for_user((int)$round->partnersetid, (int)$USER->id);
+        $topic = $hasteam ? $service::get_user_choice_topic((int)$round->id, (int)$USER->id) : null;
+        return \local_web3talents\local\student_notices::topic_round($round, $hasteam,
+            $topic ? (string)$topic->name : null, time());
     }
 
     /**

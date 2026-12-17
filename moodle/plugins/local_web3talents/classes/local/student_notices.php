@@ -7,7 +7,7 @@
 // (at your option) any later version.
 
 /**
- * Short notices for participants on the dashboard: next session, lectures to rate, absence rule.
+ * Short notices for participants on the dashboard: open topic round, next session, lectures to rate, absence rule.
  *
  * @package    local_web3talents
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -67,5 +67,23 @@ class student_notices {
             $notices[] = ['type' => 'absencerule', 'threshold' => follow_up_service::ABSENCE_FLAG_THRESHOLD];
         }
         return $notices;
+    }
+
+    /**
+     * Notice for an open topic round, so teams see on the dashboard that they can choose now.
+     * Pure function so it can be tested without a database.
+     *
+     * @param \stdClass|null $round Current round (status, opentime, closetime), or null when there is none.
+     * @param bool $hasteam Whether the participant is in a team of the round's team set.
+     * @param string|null $chosentopic Name of the topic the team already chose, or null.
+     * @param int $now Current time.
+     * @return array|null Notice with 'type' => 'topicround', or null when nothing should be shown.
+     */
+    public static function topic_round(?\stdClass $round, bool $hasteam, ?string $chosentopic, int $now): ?array {
+        if (!$round || !$hasteam || (string)$round->status !== 'open'
+                || (int)$round->opentime > $now || (int)$round->closetime <= $now) {
+            return null;
+        }
+        return ['type' => 'topicround', 'closetime' => (int)$round->closetime, 'chosen' => $chosentopic];
     }
 }
