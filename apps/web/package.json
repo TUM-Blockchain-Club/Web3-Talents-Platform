@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@web3-talents/core": "workspace:*",
-    "next": "15.5.28",
+    "next": "16.5.2",
     "react": "19.2.9",
     "react-dom": "19.2.9"
   },
