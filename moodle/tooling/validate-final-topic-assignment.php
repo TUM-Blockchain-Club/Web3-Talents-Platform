@@ -46,6 +46,22 @@ try {
     $html = card::render($course, $round);
     finalcheck(str_contains($html, s($options[3]->name)) && str_contains($html, 'Room2'), 'Automatic assignment shown without an original choice');
     finalcheck(str_contains($html, 'Team 23 &lt;test&gt;') && !str_contains($html, '<test>'), 'Team names HTML escaped');
+    \core\session\manager::set_user($admin);
+    $ingroup = function(int $topicid) use ($DB, $round, $users): bool {
+        $groupid = $DB->get_field('local_w3t_fgroup', 'moodlegroupid', ['roundid' => $round->id, 'topicid' => $topicid]);
+        return $groupid && $DB->record_exists('groups_members', ['groupid' => $groupid, 'userid' => $users[0]->id]);
+    };
+    $sync = topics::sync_room_topic_groups($result, false);
+    finalcheck($sync === ['added' => 1, 'removed' => 0] && $ingroup((int)$options[3]->id), 'Automatically assigned team joins its topic group');
+    finalcheck(topics::sync_room_topic_groups($result, false) === ['added' => 0, 'removed' => 0], 'Topic group sync is idempotent');
+    $placement = $DB->get_record('local_w3t_room_group', ['resultid' => $result, 'pgroupid' => $group->id], '*', MUST_EXIST);
+    $placement->topicid = $options[2]->id; $DB->update_record('local_w3t_room_group', $placement);
+    $sync = topics::sync_room_topic_groups($result, false);
+    finalcheck($sync === ['added' => 1, 'removed' => 1] && $ingroup((int)$options[2]->id) && !$ingroup((int)$options[3]->id),
+        'Changed assignment moves the team to the new topic group');
+    finalcheck(!$DB->record_exists('groups_members', ['userid' => $users[1]->id]), 'Participants outside the team are not added');
+    $placement->topicid = $options[3]->id; $DB->update_record('local_w3t_room_group', $placement);
+    \core\session\manager::set_user($users[0]);
     $DB->insert_record('local_w3t_choice', ['roundid' => $round->id, 'topicid' => $options[0]->id,
         'pgroupid' => $group->id, 'selectedby' => $users[0]->id, 'timeselected' => $now, 'timemodified' => $now]);
     finalcheck(card::render($course, $round) === $html, 'Final allocation takes precedence over original preference');

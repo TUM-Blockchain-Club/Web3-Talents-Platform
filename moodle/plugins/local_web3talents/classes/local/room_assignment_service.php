@@ -92,6 +92,9 @@ class room_assignment_service {
             }
         }
 
+        // Teams without their own pick get their topic here, so they join the topic group now.
+        topic_round_service::sync_room_topic_groups((int)$resultid);
+
         self::log_event('rooms_generated', $generatedby ?? (int)$USER->id, (int)$round->courseid, [
             'roundid' => $roundid,
             'roomcount' => $roomcount,
