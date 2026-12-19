@@ -680,6 +680,85 @@ class topic_round_service {
     }
 
     /**
+     * Put every team of a generated room result into the Moodle group of its assigned topic.
+     *
+     * Finalization only covers teams that picked a topic. Teams without a pick get their topic at room
+     * generation, so this brings them into the same "<round> - <topic>" group. A team member who sits in
+     * another topic group of the same round, for example after rooms were regenerated, is moved out of it.
+     * Anyone else in those groups (an organiser added by hand, say) is left alone.
+     *
+     * @param int $resultid Room result id.
+     * @param bool $notify Send the usual assignment message to members who were newly added.
+     * @return array ['added' => int, 'removed' => int] counts of membership changes.
+     */
+    public static function sync_room_topic_groups(int $resultid, bool $notify = true): array {
+        global $CFG, $DB;
+
+        require_once($CFG->dirroot . '/group/lib.php');
+        require_once($CFG->libdir . '/messagelib.php');
+
+        $result = $DB->get_record('local_w3t_room_result', ['id' => $resultid], '*', MUST_EXIST);
+        $round = $DB->get_record('local_w3t_round', ['id' => $result->roundid], '*', MUST_EXIST);
+        $course = $DB->get_record('course', ['id' => $round->courseid], '*', MUST_EXIST);
+
+        $topics = $DB->get_records('local_w3t_topic', ['roundid' => $round->id]);
+        $placements = $DB->get_records('local_w3t_room_group', ['resultid' => $resultid], 'id ASC');
+        $members = self::get_partner_group_members_for_groups(array_map(fn($p) => (int)$p->pgroupid, $placements));
+
+        $groupsbytopic = [];
+        $wanted = [];
+        $users = [];
+        foreach ($placements as $placement) {
+            $topicid = (int)$placement->topicid;
+            if (!isset($topics[$topicid])) {
+                continue;
+            }
+            if (!isset($groupsbytopic[$topicid])) {
+                $groupsbytopic[$topicid] = self::ensure_moodle_topic_group($course, $round, $topics[$topicid]);
+            }
+            foreach ($members[(int)$placement->pgroupid] ?? [] as $userid => $user) {
+                $wanted[$userid] = $topicid;
+                $users[$userid] = $user;
+            }
+        }
+
+        $added = 0;
+        $removed = 0;
+        foreach ($DB->get_records('local_w3t_fgroup', ['roundid' => $round->id]) as $fgroup) {
+            $topicid = (int)$fgroup->topicid;
+            foreach ($DB->get_fieldset_select('groups_members', 'userid', 'groupid = ?', [$fgroup->moodlegroupid]) as $userid) {
+                $userid = (int)$userid;
+                if (isset($wanted[$userid]) && $wanted[$userid] !== $topicid) {
+                    groups_remove_member((int)$fgroup->moodlegroupid, $userid);
+                    $removed++;
+                }
+            }
+        }
+
+        foreach ($wanted as $userid => $topicid) {
+            $group = $groupsbytopic[$topicid];
+            if ($DB->record_exists('groups_members', ['groupid' => $group->id, 'userid' => $userid])) {
+                continue;
+            }
+            groups_add_member($group, $userid);
+            $added++;
+            if ($notify) {
+                self::notify_final_assignment($users[$userid], $round, $topics[$topicid]);
+            }
+        }
+
+        if ($added || $removed) {
+            self::log_event('room_topic_groups_synced', null, (int)$round->courseid, [
+                'roundid' => (int)$round->id,
+                'resultid' => $resultid,
+                'added' => $added,
+                'removed' => $removed,
+            ]);
+        }
+        return ['added' => $added, 'removed' => $removed];
+    }
+
+    /**
      * Return all topics with used and remaining group slots.
      *
      * @param int $roundid Round id.
