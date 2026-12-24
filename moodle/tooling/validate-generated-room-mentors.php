@@ -134,6 +134,12 @@ try {
         'Generated mentor assignment grants only that room attendance access');
     workflow::fill_available($course->id, $result->id, $round->id, $admin->id);
     rmcheck(count(grading::get_assignments_by_room($session->id, $result->id)) === 2, 'Repeated auto-fill is idempotent');
+    // The weekly checklist does not wait for grades of a demo account placed in a room.
+    $studentcount = static fn(): int => (int)(\local_web3talents\local\weekly_status_service::facts((int)$course->id)['students'] ?? -1);
+    rmcheck($studentcount() === 8, 'Weekly checklist counts every placed student');
+    set_config('demo_accounts', $users[7]->email, 'local_web3talents');
+    rmcheck($studentcount() === 7, 'Weekly checklist leaves a placed demo account out');
+    set_config('demo_accounts', '', 'local_web3talents');
     $new = workflow::generate($round->id, 2, $session->id, $admin->id);
     rmcheck(!$DB->record_exists('local_w3t_room_mentor', ['resultid' => $result->id])
         && count(grading::get_assignments_by_room($session->id, $new->id)) === 2,

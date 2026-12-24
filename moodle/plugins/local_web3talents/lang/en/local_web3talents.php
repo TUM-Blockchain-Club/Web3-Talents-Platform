@@ -662,3 +662,5 @@ $string['privacy:metadata:local_w3t_speaker_rating:comment'] = 'The optional com
 $string['privacy:metadata:local_w3t_speaker_rating:timemodified'] = 'When the rating was last changed.';
 $string['setting_notice_absence_rule'] = 'Show the absence rule on the dashboard';
 $string['setting_notice_absence_rule_desc'] = 'Participants see a short note: tell us before a session if you can\'t join; after 3 absences without a reason the team gets in touch. Turn on once the rule has been announced.';
+$string['setting_demo_accounts'] = 'Demo accounts';
+$string['setting_demo_accounts_desc'] = 'Emails of shared demo student accounts, one per line. They keep student access but are left out of attendance, grades, speaker rating results, teams and participant counts.';

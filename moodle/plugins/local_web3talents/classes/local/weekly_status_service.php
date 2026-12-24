@@ -45,17 +45,19 @@ class weekly_status_service {
         $facts['mentoredrooms'] = (int)$DB->count_records_sql('SELECT COUNT(DISTINCT roomid)
               FROM {local_w3t_room_mentor} WHERE resultid = :resultid', ['resultid' => $result->id]);
         // Placed students are the denominator; grades for anyone no longer placed are ignored.
+        // A demo account added to a team by hand is not a student to grade.
+        [$demosql, $demoparams] = $DB->get_in_or_equal(demo_accounts::user_ids(), SQL_PARAMS_NAMED, 'demo', false, 0);
         $placed = "SELECT DISTINCT pm.userid
                      FROM {local_w3t_room_group} rg
                      JOIN {local_w3t_pmember} pm ON pm.pgroupid = rg.pgroupid
                      JOIN {user} u ON u.id = pm.userid AND u.deleted = 0
-                    WHERE rg.resultid = :resultid";
+                    WHERE rg.resultid = :resultid AND u.id $demosql";
         $facts['students'] = (int)$DB->count_records_sql("SELECT COUNT(1) FROM ($placed) placed",
-            ['resultid' => $result->id]);
+            ['resultid' => $result->id] + $demoparams);
         $facts['graded'] = (int)$DB->count_records_sql("SELECT COUNT(DISTINCT g.userid)
               FROM {local_w3t_room_grade} g
              WHERE g.resultid = :gradedresultid
-               AND g.userid IN ($placed)", ['gradedresultid' => $result->id, 'resultid' => $result->id]);
+               AND g.userid IN ($placed)", ['gradedresultid' => $result->id, 'resultid' => $result->id] + $demoparams);
         return $facts;
     }
 
