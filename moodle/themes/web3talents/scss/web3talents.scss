@@ -399,3 +399,121 @@ html body #page-header h1 {
 .path-local-web3talents #region-main [role="main"] > .btn {
     margin-bottom: 0.5rem;
 }
+
+// ---------------------------------------------------------------------------
+// New Year season
+// ---------------------------------------------------------------------------
+// theme_web3talents\festive adds the w3t-festive body class by date and loads the snow script.
+// Everything here is decoration: it never takes clicks and never moves page content.
+
+.w3t-snow {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    color: $w3t-snow;
+    pointer-events: none;
+    z-index: -1;
+}
+
+// Snow falls behind the panels, so text stays clean. The page colour moves to the html
+// element (set above) and the wrappers let the snow through.
+html body.w3t-festive:not(.pagelayout-login),
+html body.w3t-festive:not(.pagelayout-login) #page-wrapper,
+html body.w3t-festive:not(.pagelayout-login) #page.drawers {
+    background-color: transparent;
+}
+
+// The login page is covered by its artwork and form panel, so there the snow falls in front of
+// both, but still behind the text and the form fields.
+.pagelayout-login .w3t-snow {
+    z-index: 1;
+}
+
+.pagelayout-login.w3t-festive .login-layout-left-content,
+.pagelayout-login.w3t-festive .login-layout-right-content {
+    position: relative;
+    z-index: 2;
+}
+
+// The hat sits on the tallest bar of the logo. Its size and offsets are relative to the logo
+// height, so every place that shows the logo only has to set --w3t-hat-logo.
+.w3t-festive .web3t-login-symbol,
+.w3t-festive .navbar.fixed-top .navbar-brand:has(> .logo),
+.w3t-festive .drawer-primary [data-region="site-home-link"]:has(.logo) {
+    position: relative;
+
+    &::before {
+        content: "";
+        position: absolute;
+        left: calc(var(--w3t-hat-logo) * 0.2);
+        bottom: calc(var(--w3t-hat-logo) * 0.86 + var(--w3t-hat-lift, 0px));
+        width: calc(var(--w3t-hat-logo) * 0.56);
+        aspect-ratio: 120 / 96;
+        background: url('[[pix:theme|festive-hat]]') center / contain no-repeat;
+        transform: rotate(8deg);
+        pointer-events: none;
+    }
+}
+
+.w3t-festive .web3t-login-symbol {
+    --w3t-hat-logo: 60px;
+}
+
+// The bars are only 60px high: the logo gets smaller and lower to leave room for the hat.
+.w3t-festive .navbar.fixed-top .navbar-brand:has(> .logo) {
+    --w3t-hat-logo: 42px;
+
+    > .logo {
+        height: 42px;
+        margin-top: 14px;
+    }
+}
+
+.w3t-festive .drawer-primary [data-region="site-home-link"]:has(.logo) {
+    --w3t-hat-logo: 42px;
+    --w3t-hat-lift: 2px;
+
+    .logo {
+        padding: 16px 0 2px;
+    }
+}
+
+// Garland under the top bar: two sets of bulbs that take turns.
+.w3t-festive .navbar.fixed-top::before,
+.w3t-festive .navbar.fixed-top::after {
+    content: "";
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    height: 26px;
+    background: url('[[pix:theme|festive-garland-a]]') 0 0 / 240px 26px repeat-x;
+    pointer-events: none;
+    animation: w3t-twinkle 3.2s ease-in-out infinite alternate;
+}
+
+.w3t-festive .navbar.fixed-top::after {
+    background-image: url('[[pix:theme|festive-garland-b]]');
+    animation-delay: -3.2s;
+}
+
+@keyframes w3t-twinkle {
+    from { opacity: 1; }
+    to { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .w3t-festive .navbar.fixed-top::before,
+    .w3t-festive .navbar.fixed-top::after {
+        animation: none;
+    }
+}
+
+@media print {
+    .w3t-snow,
+    .w3t-festive .navbar.fixed-top::before,
+    .w3t-festive .navbar.fixed-top::after {
+        display: none;
+    }
+}
