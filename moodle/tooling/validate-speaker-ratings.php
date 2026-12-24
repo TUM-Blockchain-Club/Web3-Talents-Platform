@@ -36,7 +36,7 @@ try {
     $instance = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'manual']);
     if (!$instance) { $instance = $DB->get_record('enrol', ['id' => $manual->add_instance($course)]); }
     $users = [];
-    foreach (['student' => 'student', 'other' => 'student', 'mentor' => 'editingteacher'] as $key => $role) {
+    foreach (['student' => 'student', 'other' => 'student', 'demo' => 'student', 'mentor' => 'editingteacher'] as $key => $role) {
         $username = 'ratingfixture.' . $now . '.' . $key;
         $id = user_create_user((object)['username' => $username, 'auth' => 'manual', 'confirmed' => 1,
             'firstname' => 'Synthetic', 'lastname' => ucfirst($key), 'email' => $username . '@example.invalid',
@@ -44,6 +44,11 @@ try {
         $manual->enrol_user($instance, $id, (int)$DB->get_field('role', 'id', ['shortname' => $role]));
         $users[$key] = $DB->get_record('user', ['id' => $id]);
     }
+    $demoid = (int)$users['demo']->id;
+    ratingcheck(isset(participation::get_students($course)[$demoid]), 'An account not listed as demo is a normal student');
+    set_config('demo_accounts', strtoupper($users['demo']->email), 'local_web3talents');
+    ratingcheck(!isset(participation::get_students($course)[$demoid]) && count(participation::get_students($course)) === 2
+        && \local_web3talents\local\demo_accounts::user_ids() === [$demoid], 'Demo account is left out of the cohort roster');
     $lecture = participation::create_session($course->id, 'Topic 1 — Lecture', $now - HOURSECS, '', $admin->id);
     $old = participation::create_session($course->id, 'Topic 0 — Lecture', $now - 20 * DAYSECS, '', $admin->id);
     $future = participation::create_session($course->id, 'Topic 2 — Lecture', $now + DAYSECS, '', $admin->id);
@@ -73,10 +78,17 @@ try {
     ratingcheck(count($log) === 3 && !str_contains(json_encode(array_column($log, 'metadata')), 'Great'),
         'Actions logged without rating content');
 
+    ratingcheck(!isset(\local_web3talents\local\mentor_room_access::attendance_students((int)$lecture->id, (int)$admin->id)[$demoid])
+        && ratingdenied(fn() => participation::save_attendance((int)$lecture->id, $demoid, 'present', 0, '', (int)$admin->id),
+            'error_not_assigned_room'), 'Demo account cannot be marked for attendance');
+    ratings::save_rating($course, (int)$lecture->id, $demoid, 1, 'Demo comment', $now);
+    ratingcheck(count(ratings::get_user_ratings($demoid, [(int)$lecture->id])) === 1, 'Demo account can still use the rating form');
+
     $report = ratings::get_report($course);
     $row = $report['lectures'][$lecture->id];
-    ratingcheck($report['students'] === 2 && $row['count'] === 2 && $row['average'] === 3.5 && !isset($report['lectures'][$talk->id]),
-        'Admin report covers lectures only with counts and average');
+    ratingcheck($report['students'] === 2 && $row['count'] === 2 && $row['average'] === 3.5 && !isset($report['lectures'][$talk->id])
+        && !str_contains(json_encode($row['comments']), 'Demo'),
+        'Admin report covers lectures only, with counts and average, without demo ratings');
     foreach (['student', 'mentor'] as $key) {
         \core\session\manager::set_user($users[$key]);
         $denied = false;

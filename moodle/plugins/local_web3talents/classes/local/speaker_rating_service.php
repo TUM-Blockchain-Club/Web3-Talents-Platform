@@ -45,12 +45,14 @@ class speaker_rating_service {
     /**
      * Whether the user is an enrolled student of the cohort course.
      *
+     * Demo accounts count here so they see the student pages; get_report() leaves their ratings out.
+     *
      * @param stdClass $course Course.
      * @param int $userid User id.
      * @return bool
      */
     public static function is_student(stdClass $course, int $userid): bool {
-        return isset(participation_service::get_students($course)[$userid]);
+        return isset(course_state_service::get_enrolled_students($course)[$userid]);
     }
 
     /**
@@ -151,6 +153,8 @@ class speaker_rating_service {
             [$insql, $params] = $DB->get_in_or_equal(array_keys($lectures), SQL_PARAMS_NAMED);
             $ratings = $DB->get_records_select('local_w3t_speaker_rating', "sessionid $insql", $params,
                 'timemodified DESC, id DESC');
+            $demoids = demo_accounts::user_ids();
+            $ratings = array_filter($ratings, static fn(stdClass $r): bool => !in_array((int)$r->userid, $demoids, true));
         }
         return ['students' => count($students), 'lectures' => self::summarise($lectures, $ratings)];
     }
