@@ -60,7 +60,7 @@ class course_state_service {
      */
     public static function get_state(): array {
         $course = self::get_configured_course();
-        $students = self::get_enrolled_students($course);
+        $students = demo_accounts::without(self::get_enrolled_students($course), demo_accounts::emails());
         $groups = self::get_groups($course, $students);
         $choice = self::get_choice($course);
         $responses = $choice ? self::get_choice_responses($choice->choice) : [];
@@ -86,7 +86,7 @@ class course_state_service {
     }
 
     /**
-     * Read active enrolled student-role users.
+     * Read active enrolled student-role users, including demo accounts.
      *
      * @param stdClass $course
      * @return array

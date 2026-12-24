@@ -401,13 +401,13 @@ class participation_service {
     }
 
     /**
-     * Return enrolled students.
+     * Return enrolled students of the cohort, without the shared demo accounts.
      *
      * @param stdClass $course Course.
      * @return array
      */
     public static function get_students(stdClass $course): array {
-        return course_state_service::get_enrolled_students($course);
+        return demo_accounts::without(course_state_service::get_enrolled_students($course), demo_accounts::emails());
     }
 
     /**

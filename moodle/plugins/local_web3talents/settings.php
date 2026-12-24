@@ -201,6 +201,14 @@ $settings->add(new admin_setting_configcheckbox(
     0
 ));
 
+$settings->add(new admin_setting_configtextarea(
+    'local_web3talents/demo_accounts',
+    get_string('setting_demo_accounts', 'local_web3talents'),
+    get_string('setting_demo_accounts_desc', 'local_web3talents'),
+    '',
+    PARAM_TEXT
+));
+
 $ADMIN->add('local_web3talents_cat_setup', $settings);
 
 // Signing keys are site-admin-only, not exposed to course managers.

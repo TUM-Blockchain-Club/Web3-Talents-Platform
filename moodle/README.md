@@ -80,6 +80,10 @@ The notices are read-only and send no messages. If they fail to load, only the n
 
 On the course page the section that holds "Choose weekly topic" (Topic Selection) starts expanded, like the general section and the current topic, so participants do not have to open it to find the link.
 
+## Demo accounts
+
+To show the platform as a student, use a shared demo account and list its email under Web3 Talents → Settings → “Demo accounts” (one per line). The account keeps its student role and sees the student pages, but it is left out of attendance and Zoom matching, absence flags, participant progress, speaker rating results, team drafts, setup counts and the weekly checklist (`classes/local/demo_accounts.php`). Records it already has stay in the database and are only hidden from these views; removing the email brings the account back. The setting is empty by default.
+
 ## Daily Development
 
 Start services:

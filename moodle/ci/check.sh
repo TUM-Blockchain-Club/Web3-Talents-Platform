@@ -11,7 +11,7 @@ while IFS= read -r -d '' task_file; do
   esac
 done < <(git ls-files -z -- moodle)
 
-for test in applicant-mail-pause applicant-overview applicant-pagination course-index dashboard-course follow-up image-alt invitation-email student-notices review-decisions review-navigation tally-webhook weekly-status; do
+for test in applicant-mail-pause applicant-overview applicant-pagination course-index dashboard-course demo-accounts follow-up image-alt invitation-email student-notices review-decisions review-navigation tally-webhook weekly-status; do
   php "moodle/tooling/validate-${test}.php"
 done
 node moodle/tooling/validate-room-moves-js.cjs
