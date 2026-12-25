@@ -380,6 +380,14 @@ html body.pagelayout-login #page .login-form .toggle-sensitive-wrapper .input-gr
     max-width: none;
 }
 
+// At full width the password field would push the show-password button onto a second line.
+// Without wrapping, the field shrinks just enough to keep the button beside it. The class
+// may sit on the wrapper itself or on a group inside it, so both are covered.
+html body.pagelayout-login #page .login-form .toggle-sensitive-wrapper,
+html body.pagelayout-login #page .login-form .toggle-sensitive-wrapper .input-group {
+    flex-wrap: nowrap;
+}
+
 // Page titles break between words, never inside one ("Applicat-ions" on a phone), and get a
 // little smaller on narrow screens so the header search still fits beside them.
 html body #page-header h1 {
