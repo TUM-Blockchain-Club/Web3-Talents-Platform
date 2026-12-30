@@ -12,6 +12,20 @@ Moodle is the primary deployed application. The TypeScript reference apps have a
 - Passwords remain managed by Moodle's native hashing API. Never write plaintext passwords or replace hashes manually in SQL.
 - Password setup and password-reset links share `pwresettime`, currently 604800 seconds (7 days). Email copy derives its expiry from that setting. Before increasing this lifetime, invalidate records already expired under the old policy so they cannot become usable again. Moodle 5.2.5 invalidates older links when issuing a new reset token. Failed delivery does not restore superseded links; request a fresh link after correcting delivery.
 
+## PHP image updates
+
+- Moodle 5.2 supports PHP 8.3 and 8.4 ([release notes](https://moodledev.io/general/releases/5.2)). Its bundled OpenSpout library requires `~8.2.0 || ~8.3.0 || ~8.4.0`. Do not move the image to PHP 8.5 or newer before Moodle supports it.
+- `docker/php/Dockerfile` refuses to build with PHP older than `PHP_MINIMUM_VERSION`. PHP 8.3.36 fixes CVE-2026-109618 and CVE-2026-109619. PHP 8.3.38 also fixes memory corruption in the Apache module (CVE-2026-150630, CVE-2026-151113), which this image uses. Raise the minimum with each PHP security release.
+- Merging a Dockerfile change does not update production. The GitHub deployment ships only plugin, theme and block code. On the host, copy the updated `docker/php` directory, then rebuild and recreate only the web service:
+
+  ```bash
+  docker compose build --pull web
+  docker compose up -d --no-deps web
+  docker compose exec -T web php -r 'echo PHP_VERSION, PHP_EOL;'
+  ```
+
+  `--pull` is required. Without it Docker reuses a cached `php:8.3-apache-bookworm`, which can be months old. Recreating the container interrupts the site briefly, so use a quiet period or maintenance mode.
+
 ## Zoom host launch
 
 - All active Moodle **site administrators** may use the dashboard's Start Zoom as host action when enabled. Teachers, mentors, students and delegated managers are denied on the server, including direct requests. The former organiser-ID allowlist is no longer used.

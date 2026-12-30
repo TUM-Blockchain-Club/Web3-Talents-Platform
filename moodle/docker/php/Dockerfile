@@ -1,5 +1,13 @@
 FROM php:8.3-apache-bookworm
 
+# Oldest PHP release that may be built. 8.3.36 fixes CVE-2026-109618 and
+# CVE-2026-109619; 8.3.38 fixes Apache module memory corruption
+# (CVE-2026-150630, CVE-2026-151113). A stale cached base image stops here:
+# rebuild with `docker compose build --pull web`. Raise this with each PHP
+# security release.
+ENV PHP_MINIMUM_VERSION=8.3.38
+RUN php -r '$min = getenv("PHP_MINIMUM_VERSION"); if (version_compare(PHP_VERSION, $min, "<")) { fwrite(STDERR, "PHP " . PHP_VERSION . " is older than $min. Run: docker compose build --pull web\n"); exit(1); }'
+
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         cron \
