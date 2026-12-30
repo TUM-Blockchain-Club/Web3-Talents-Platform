@@ -1,4 +1,4 @@
-FROM php:8.3-apache-bookworm
+FROM php:8.4-apache-bookworm
 
 # Oldest PHP release that may be built. 8.3.36 fixes CVE-2026-109618 and
 # CVE-2026-109619; 8.3.38 fixes Apache module memory corruption
