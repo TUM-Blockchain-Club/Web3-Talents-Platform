@@ -30,6 +30,10 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Berlin
+    ignore:
+      # Moodle 5.2 supports PHP 8.3 and 8.4 only. Revisit when upgrading Moodle.
+      - dependency-name: php
+        versions: [">=8.5"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
