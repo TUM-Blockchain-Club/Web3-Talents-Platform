@@ -7,7 +7,7 @@
     "build": "pnpm --filter @web3-talents/core build && pnpm --filter @web3-talents/api build && pnpm --filter @web3-talents/web build",
     "dev": "pnpm --parallel --filter ./apps/* dev",
     "lint": "pnpm -r --if-present lint",
-    "typecheck": "pnpm -r typecheck",
+    "typecheck": "pnpm --filter @web3-talents/core build && pnpm -r typecheck",
     "test": "pnpm --filter @web3-talents/core test && pnpm --filter @web3-talents/api test"
   },
   "devDependencies": {
