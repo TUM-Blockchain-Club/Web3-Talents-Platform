@@ -6,20 +6,24 @@
     "dev": "next dev --port 3000",
     "build": "next build",
     "start": "next start --port 3000",
-    "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@web3-talents/core": "workspace:*",
-    "next": "15.5.31",
+    "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/node": "^22.15.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.0.0",
+    "eslint": "^10.17.0",
+    "eslint-config-next": "16.5.3",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.8.3"
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }
