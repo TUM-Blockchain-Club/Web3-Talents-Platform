@@ -3,4 +3,5 @@ packages:
   - packages/*
 
 overrides:
+  'minimatch@11': ^11.0.25
   postcss: ^8.5.23
